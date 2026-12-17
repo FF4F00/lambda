@@ -1,0 +1,15 @@
+#!/bin/bash
+set -eu
+bin="$PWD/target/release/lambda"
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+cd "$dir"
+"$bin" new benchapp
+cd benchapp
+uname -smr
+rustc -V
+"$bin" --version
+echo "Cold build, warm build, then 100 unchanged emissions including process startup"
+time "$bin" build
+time "$bin" build
+time for ((i=0;i<100;i++)); do "$bin" emit; done

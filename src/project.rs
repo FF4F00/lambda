@@ -17,6 +17,9 @@ fn exists(p: &str) -> Result<bool> {
     }
 }
 fn scan(dir: &str, files: &mut BTreeSet<String>) -> Result<()> {
+    if dir.matches('/').count() > 64 {
+        return Err("source directory nesting exceeds 64".into());
+    }
     if !exists(dir)? {
         return Ok(());
     }
@@ -25,6 +28,9 @@ fn scan(dir: &str, files: &mut BTreeSet<String>) -> Result<()> {
         let p = entry.path();
         let name = p.to_str().ok_or("non UTF-8 path")?;
         exists(name)?;
+        if !entry.file_type()?.is_dir() && !entry.file_type()?.is_file() {
+            return Err("nonregular source entry".into());
+        }
         if entry.file_type()?.is_dir() {
             if p.join("Cargo.toml").exists() {
                 return Err("nested package unsupported".into());
@@ -324,6 +330,9 @@ fn export(dest: &str) -> Result<()> {
         files.push("build.rs".into())
     }
     fn collect(dir: &str, files: &mut Vec<String>) -> Result<()> {
+        if dir.matches('/').count() > 64 {
+            return Err("source directory nesting exceeds 64".into());
+        }
         if !exists(dir)? {
             return Ok(());
         }
@@ -334,6 +343,9 @@ fn export(dest: &str) -> Result<()> {
             exists(s)?;
             if entry.file_name().to_string_lossy().starts_with('.') {
                 continue;
+            }
+            if !entry.file_type()?.is_dir() && !entry.file_type()?.is_file() {
+                return Err("nonregular source entry".into());
             }
             if entry.file_type()?.is_dir() {
                 collect(s, files)?

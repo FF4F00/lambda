@@ -113,6 +113,11 @@ fn lex(s: &str, changes: &mut Changes) -> Result<Vec<u8>, Vec<Diagnostic>> {
             }
             if protected == 0 {
                 mask[start] = b'X';
+                for j in start..i - 1 {
+                    if b[j] == b'\n' {
+                        mask[j + 1] = 1;
+                    }
+                }
             }
             continue;
         }
@@ -234,8 +239,12 @@ fn blocks(s: &str, mask: &[u8], changes: &mut Changes) -> Result<(), Vec<Diagnos
         let indent = line.len() - line.trim_start_matches([' ', '\t']).len();
         let leading = code.bytes().take_while(|b| b")]}".contains(b)).count();
         let level = depth.saturating_sub(leading);
+        let continuation = mask[start] == 1;
         let colon = code.ends_with(':') && !code.ends_with("::");
-        if (pending.is_some() || !stack.is_empty() || colon) && line[..indent].contains('\t') {
+        if !continuation
+            && (pending.is_some() || !stack.is_empty() || colon)
+            && line[..indent].contains('\t')
+        {
             return Err(error(start, "use spaces for indentation"));
         }
         if let Some((base, d, at)) = pending.take() {
@@ -246,7 +255,7 @@ fn blocks(s: &str, mask: &[u8], changes: &mut Changes) -> Result<(), Vec<Diagnos
         }
         let mut close = String::new();
         while let Some(&(base, body, d)) = stack.last() {
-            if level > d || (level == d && indent >= body) {
+            if continuation || depth > d || (level == d && indent >= body) {
                 break;
             }
             if level == d && indent > base {
@@ -302,6 +311,9 @@ fn blocks(s: &str, mask: &[u8], changes: &mut Changes) -> Result<(), Vec<Diagnos
     Ok(())
 }
 pub fn transpile(s: &str) -> Result<TranspiledSource, Vec<Diagnostic>> {
+    if s.len() > 16 * 1024 * 1024 {
+        return Err(error(0, "source exceeds 16 MiB"));
+    }
     let mut changes = Changes::new();
     let mask = lex(s, &mut changes)?;
     blocks(s, &mask, &mut changes)?;

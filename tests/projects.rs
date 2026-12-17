@@ -163,3 +163,43 @@ fn workspace_recovery() {
     assert_eq!(result.stdout, b"workspace\n", "{result:?}");
     assert!(!app.join(".lambda/pending").exists());
 }
+#[cfg(unix)]
+#[test]
+fn protections() {
+    use std::os::unix::fs::symlink;
+    let d = support::tempdir().unwrap();
+    let root = d.path();
+    let cli = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_lambda"))
+            .args(args)
+            .current_dir(root)
+            .output()
+            .unwrap()
+    };
+    assert!(cli(&["new", "app"]).status.success());
+    let app = root.join("app");
+    let emit = || {
+        Command::new(env!("CARGO_BIN_EXE_lambda"))
+            .arg("emit")
+            .current_dir(&app)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    };
+    let victim = root.join("untouched.rs");
+    fs::write(&victim, "mine").unwrap();
+    let link = app.join("src/link.rs");
+    symlink(&victim, &link).unwrap();
+    assert!(!emit());
+    fs::remove_file(link).unwrap();
+    let lock = fs::File::open(app.join(".lambda/lock")).unwrap();
+    lock.lock().unwrap();
+    assert!(!emit());
+    drop(lock);
+    assert!(emit());
+    let reg = app.join(".lambda/v1");
+    fs::write(reg, "src/../../untouched.lm\tbad\n").unwrap();
+    assert!(!emit());
+    assert_eq!(fs::read_to_string(victim).unwrap(), "mine");
+}

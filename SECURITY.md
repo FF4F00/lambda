@@ -1,1 +1,5 @@
 Use trusted local projects only. Cargo executes project code. Avoid concurrent external edits. Report security defects privately to the repository owner before public disclosure. No public contact has been designated.
+
+The locked dependency inventory in docs/dependencies.txt comes from cargo metadata --locked. The active tree uses Rust crates, including libc bindings to platform facilities. No separate C build dependency was observed. The compiler, linker and system tools remain trust boundaries. A targeted review of https://rustsec.org/advisories/RUSTSEC-2026-0650.html found the serde_json fix present in 1.0.157. No full advisory database scan was possible locally. Recheck the lockfile with cargo audit before publication.
+
+Use trusted source trees and private installation prefixes. Generation rejects symlinks, traversal, nonregular source entries and concurrent writers holding its lock. Concurrent external edits are outside the safety model. Back up projects before use. The library limits input to 16 MiB. The CLI reads files before parsing. Avoid untrusted or unbounded inputs.

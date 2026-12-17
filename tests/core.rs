@@ -191,3 +191,8 @@ fn compiler_errors() {
         }
     }
 }
+#[test]
+fn protected_continuations() {
+    let code = "fn main():\n    let x = r#\"a\nb\"#;\n    println!(\n\"{x}\"\n);";
+    assert_eq!(execute(code), "a\nb\n");
+}
