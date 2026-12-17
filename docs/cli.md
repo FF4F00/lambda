@@ -1,4 +1,4 @@
-Run from a standalone Cargo package root. Use lambda new PATH [--lib|--bin] to create a package or lambda init [PATH] to add Lambda.toml without converting native files. Pass --backend cargo or --backend blaze after a command before --. The build.backend preference applies to build, run, check and test. Default release mode and missing Blaze use Cargo. Explicit Blaze failures propagate. Pass application arguments after --. Use doctor for tool versions. Setup is diagnostic only. There is no automatic provisioning.
+Run from a package root. Use lambda new PATH [--lib|--bin] or lambda init [PATH]. Build, run, check and test invoke Cargo. Use -- before application arguments. Run lambda doctor for versions.
 
 Use lambda emit to regenerate project files or lambda emit FILE.lm [--out FILE.rs] for stdout or a new file. Add, remove, update and clean delegate to Cargo. Clean leaves generated files in place. Format, export, custom targets, workspace selection and remapped diagnostics are pending. Do not use flags that switch manifests or project roots.
 

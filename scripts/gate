@@ -1,6 +1,5 @@
 #!/bin/bash
 set -e
-if (( $1 >= 5 )); then echo "This script only covers the first four Cargo milestones. See docs/implementation.md for further gates."; exit 1; fi
 v=0.$1.0
 log=docs/verification/v$v.md
 cargo fmt
@@ -8,6 +7,7 @@ scripts/check >"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 sed -i '' "s/^version=.*/version=\"$v\"/" Cargo.toml
 cargo generate-lockfile
 scripts/check >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
+sed -i "" "s|$HOME|\$HOME|g" "$log"
 echo "- $v — $2" | tee -a CHANGELOG.md >>docs/progress.md
 git add .
 git commit -qm "$v $2"

@@ -162,36 +162,9 @@ fn invoke(tool: &str, args: &[&str]) -> Result<()> {
     }
     Ok(())
 }
-fn available() -> Result<bool> {
-    match Command::new("blaze").arg("--version").output() {
-        Ok(o) if o.status.success() => Ok(true),
-        Ok(_) => Err("Blaze version probe failed".into()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
-        Err(e) => Err(e.into()),
-    }
-}
 pub fn run(args: &[&str]) -> Result<()> {
     let (cmd, rest) = args.split_first().ok_or("see lambda --help")?;
-    let mut a = vec![];
-    let mut backend = None;
-    let mut iter = rest.iter().copied();
-    while let Some(x) = iter.next() {
-        match x {
-            "--" => {
-                a.push(x);
-                a.extend(iter);
-                break;
-            }
-            "--backend" => {
-                backend = Some(match iter.next() {
-                    Some(v @ ("cargo" | "blaze")) => v,
-                    _ => return Err("expected cargo or blaze".into()),
-                })
-            }
-            "--no-install" => {}
-            _ => a.push(x),
-        }
-    }
+    let mut a = rest.to_vec();
     match *cmd {
         "new" | "init" => {
             let path = a.first().copied().unwrap_or(".");
@@ -227,13 +200,7 @@ pub fn run(args: &[&str]) -> Result<()> {
                 invoke("cargo", &["init", path])?
             }
             std::env::set_current_dir(path)?;
-            let pref = backend.unwrap_or("blaze");
-            write_new(
-                "Lambda.toml",
-                &format!(
-                    "[build]\nbackend = \"{pref}\"\nfallback = \"cargo\"\nrelease_backend = \"cargo\"\n"
-                ),
-            )?;
+            write_new("Lambda.toml", "version = 1\n")?;
             if new {
                 let target = if lib { "lib" } else { "main" };
                 write_new(
@@ -257,35 +224,12 @@ pub fn run(args: &[&str]) -> Result<()> {
                 write_new("README.md", "Edit .lm files and run lambda test.\n")?;
                 generate()?;
                 invoke("cargo", &["generate-lockfile"])?;
-                if pref == "blaze" {
-                    if available()? {
-                        invoke("blaze", &["check"])?
-                    } else {
-                        eprintln!(
-                            "Blaze missing. See https://ix.dev/blaze/install or use --backend cargo"
-                        )
-                    }
-                }
             }
         }
-        "doctor" | "setup" => {
-            let config = if exists("Lambda.toml")? {
-                fs::read_to_string("Lambda.toml")?.parse::<toml::Table>()?
-            } else {
-                toml::Table::new()
-            };
-            println!(
-                "Development backend: {}. Release builds use Cargo. Install missing tools on PATH. See https://ix.dev/blaze/install",
-                config
-                    .get("build")
-                    .and_then(|t| t.get("backend"))
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("cargo")
-            );
-            for tool in ["rustc", "cargo", "blaze"] {
-                if Command::new(tool).arg("--version").status().is_err() {
-                    eprintln!("{tool} missing from PATH")
-                }
+        "doctor" => {
+            println!("Cargo projects, Rust 2024");
+            for tool in ["cargo", "rustc"] {
+                invoke(tool, &["--version"])?
             }
         }
         "emit" if a.is_empty() => generate()?,
@@ -295,30 +239,8 @@ pub fn run(args: &[&str]) -> Result<()> {
         }
         "build" | "run" | "test" | "check" => {
             generate()?;
-            let config = if exists("Lambda.toml")? {
-                fs::read_to_string("Lambda.toml")?.parse::<toml::Table>()?
-            } else {
-                toml::Table::new()
-            };
-            let pref = backend
-                .or_else(|| config.get("build")?.get("backend")?.as_str())
-                .unwrap_or("cargo");
-            let release = a
-                .iter()
-                .take_while(|x| **x != "--")
-                .any(|x| *x == "--release");
-            let tool = match pref {
-                "cargo" => "cargo",
-                "blaze" if release && backend.is_none() => "cargo",
-                "blaze" if available()? => "blaze",
-                "blaze" if backend.is_none() => {
-                    eprintln!("Blaze missing, using Cargo");
-                    "cargo"
-                }
-                _ => return Err("invalid or unavailable backend".into()),
-            };
             a.insert(0, cmd);
-            invoke(tool, &a)?
+            invoke("cargo", &a)?
         }
         _ => return Err("see lambda --help".into()),
     }

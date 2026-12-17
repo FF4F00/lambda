@@ -16,7 +16,7 @@ fn project() {
         assert!(o.status.success(), "{o:?}");
         o.stdout
     };
-    ok(&["new", "app", "--backend", "cargo"]);
+    ok(&["new", "app"]);
     let app = d.path().join("app");
     let call = |args: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_lambda"))
@@ -33,6 +33,7 @@ fn project() {
     assert_eq!(good(&["run"]), b"Hello, Lambda!\n");
     let rs = app.join("src/main.rs");
     let time = rs.metadata().unwrap().modified().unwrap();
+    good(&["build"]);
     good(&["check"]);
     good(&["test"]);
     assert_eq!(rs.metadata().unwrap().modified().unwrap(), time);
@@ -61,7 +62,7 @@ fn project() {
     assert_eq!(fs::read_to_string(rs).unwrap(), "edited")
 }
 #[test]
-fn fallback_and_dependency() {
+fn cargo_and_dependency() {
     let d = support::tempdir().unwrap();
     let cli = env!("CARGO_BIN_EXE_lambda");
     let cmd = |path: &std::path::Path, args: &[&str]| {
@@ -71,10 +72,7 @@ fn fallback_and_dependency() {
             .output()
             .unwrap()
     };
-    for args in [
-        &["new", "app", "--backend", "cargo"][..],
-        &["new", "math", "--lib", "--backend", "cargo"],
-    ] {
+    for args in [&["new", "app"][..], &["new", "math", "--lib"]] {
         assert!(cmd(d.path(), args).status.success())
     }
     let app = d.path().join("app");
@@ -84,22 +82,7 @@ fn fallback_and_dependency() {
         "fn main():\n    println!(\"{}\", math::add(1,2));",
     )
     .unwrap();
-    fs::write(app.join("Lambda.toml"), "[build]\nbackend='blaze'").unwrap();
-    let tools = d.path().join("tools");
-    fs::create_dir(&tools).unwrap();
-    let run = |args: &[&str]| {
-        Command::new(cli)
-            .args(args)
-            .current_dir(&app)
-            .env("PATH", &tools)
-            .output()
-            .unwrap()
-    };
-    let o = run(&["check"]);
-    assert!(String::from_utf8_lossy(&o.stderr).contains("using Cargo"));
-    let o = run(&["check", "--backend", "blaze"]);
-    assert!(!o.status.success());
-    assert!(String::from_utf8_lossy(&o.stderr).contains("unavailable"));
-    let o = cmd(&app, &["run", "--backend", "cargo"]);
+    assert!(!cmd(&app, &["check", "--backend", "other"]).status.success());
+    let o = cmd(&app, &["run"]);
     assert_eq!(o.stdout, b"3\n", "{o:?}");
 }

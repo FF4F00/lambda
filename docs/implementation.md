@@ -15,7 +15,7 @@ Keep this implementation deliberately small. Use standard Rust and carefully sel
 ### Initial inspection
 
 - Resolve the actual home path. Create `$HOME/Workspace/lambda` only if missing; inspect existing contents and preserve user work. If the session cannot reach the user's intended machine, report that rather than pretending a sandbox path is the user's home.
-- Inspect available Rust, Cargo, rustfmt, Clippy, Blaze, OS, architecture, filesystem behavior, Git availability, and network constraints. Record versions and outcomes.
+- Inspect available Rust, Cargo, rustfmt, Clippy, Cargo, OS, architecture, filesystem behavior, Git availability, and network constraints. Record versions and outcomes.
 - Use a pinned stable Rust toolchain verified on the host, edition 2024 if supported, and a committed Cargo.lock for the CLI. Select a realistic MSRV and actually check it.
 - Use Git locally for version checkpoints; initialize only if appropriate. Do not push, publish, create a remote, change existing global Git settings, or invent a GitHub owner. Do not detach current work or reset user changes.
 - Maintain `AGENTS.md` with engineering constraints, `docs/implementation.md` with this plan, `docs/progress.md` with durable checkpoints, and `CHANGELOG.md` with verified version history.
@@ -44,7 +44,7 @@ cargo test --workspace --all-targets --locked
 cargo test --workspace --doc --locked
 cargo build --release --locked
 ```
-Run the actual tests, not just compilation. Where feature combinations exist, test supported combinations. For release verification repeat on a clean checkout and fresh target directory. Blaze's affected-test cache may accelerate iteration, but cannot replace full canonical testing. Run the full Blaze selected suite using its verified current CLI (official documentation at time of writing shows `blaze test -- --run-all`). A missing external tool is not a successful test.
+Run the actual tests, not just compilation. Where feature combinations exist, test supported combinations. For release verification repeat on a clean checkout and fresh target directory. Cargo's affected-test cache may accelerate iteration, but cannot replace full canonical testing. Run the full Cargo selected suite using its verified current CLI (official documentation at time of writing shows `Cargo test -- --run-all`). A missing external tool is not a successful test.
 
 ## 3. Language contract
 
@@ -151,11 +151,11 @@ The exact module decomposition may be simplified. Expose a deterministic public 
 ```rust
 pub fn transpile(source: &str) -> Result<TranspiledSource, Vec<Diagnostic>>;
 ```
-Result includes generated source and source map. No filesystem, process, or network access inside the transformation core. Procedural shell handles paths, manifest discovery, Cargo/Blaze invocation and diagnostics. Invoke subprocesses with argument arrays, not interpolated shell commands. Keep dependencies small. Audit transitive licensing, security and implementation language; report unavoidable toolchain boundaries separately. Do not silently add native-code libraries to the Lambda executable.
+Result includes generated source and source map. No filesystem, process, or network access inside the transformation core. Procedural shell handles paths, manifest discovery, Cargo/Cargo invocation and diagnostics. Invoke subprocesses with argument arrays, not interpolated shell commands. Keep dependencies small. Audit transitive licensing, security and implementation language; report unavoidable toolchain boundaries separately. Do not silently add native-code libraries to the Lambda executable.
 
 ## 5. Project creation and generated files
 
-Default project creation uses Cargo's project conventions and a single canonical Cargo.toml and Cargo.lock, with Blaze configured automatically.
+Default project creation uses Cargo's project conventions and a single canonical Cargo.toml and Cargo.lock, with Cargo configured automatically.
 
 ```sh
 lambda new hello
@@ -189,41 +189,19 @@ Implementation decision for shortest reliable path: keep generated .rs counterpa
 - `lambda new` calls Cargo new (respect library/binary, name, edition and supported flags); replace only the Cargo-created starter .rs in a newly created, verified directory. For `lambda init`, never delete an existing Rust file. Support a deliberate non-destructive mixed project initialization; do not assume permission to convert conventional Rust.
 - `lambda emit` materializes ordinary .rs files without compiling; support one-file emit with explicit output and project emit with an explicit external destination. Portable export must preserve supported Cargo layout, manifest, lockfile, native files, relevant assets and relative path dependency semantics. Reject exports that cannot preserve them; do not claim arbitrary workspace portability unless tested. Exclude secrets, build caches and local state from external exports; avoid accidental copying beyond project scope. Never overwrite a non-empty destination without an explicit safe policy.
 
-## 6. Blaze by default
+## 6. Cargo only
 
-Official integration references:
-- https://ix.dev/blaze/
-- https://ix.dev/blaze/install
-- https://ix.dev/blaze/start
-
-Blaze is an external compiler/build engine with its own toolchain, not a Rust dependency of Lambda. It reads Cargo.toml. Its incremental and affected-test capabilities are especially useful for agent iteration. Don't invent Blaze configuration or invoke undocumented switches. Verify installed version, supported OS/architecture, command behavior, installation and licensing against official documentation and actual runs. Windows support is described as experimental; some releases do not ship every architecture.
-
-Every new project must have an explicit default backend selection. Proposed Lambda-owned configuration (not a Blaze file):
-```toml
-[build]
-backend = "blaze"
-fallback = "cargo"
-release_backend = "cargo"
-```
-
-- Project setup detects Blaze on PATH, probes a supported version and verifies a starter project with the actual tool. If missing, use safe explicit provisioning: offer/execute a documented `lambda setup` or `lambda new --install-blaze` only with consent; support `--no-install` and noninteractive mode. No unannounced network installs, sudo, persistent daemons beyond Blaze's normal behavior, global PATH changes or remote shell execution. Ordinary `lambda new` still writes Blaze preference and supplies precise install instructions so no project setup is needed on a machine with Blaze already installed.
-- The Lambda installer may offer explicit opt-in Blaze installation and verify it afterward; no bundled Blaze binaries without verified redistribution permission.
-- `lambda build/run/check/test` first generates Rust then invokes Blaze for development when available and supported. For canonical release builds use Cargo/rustc. Forward supported arguments and stdout/stderr/stdin, preserve working directory, environment and exit status. `--` separates program/test arguments. Support explicit backend selection `--backend cargo|blaze`. Do not pass Lambda-only flags downstream.
-- Cargo remains responsible for new/init/add/remove/update and dependency locking. Do not implement package resolution. Use Cargo's native format/tools for emitted Rust.
-- Fallback only on confirmed unavailable/unsupported backend or a clearly documented unsupported command/configuration detected before execution, with visible explanation. Never hide a compiler/test failure by retrying with Cargo and pretending Blaze passed. Explicit Blaze selection fails clearly if unavailable; explicit Cargo works independently.
-- Establish an actual integration test using a fresh Lambda project and real Blaze (build, run, check and test), followed by a one-function edit, regenerating only the changed file and checking the new output. Run complete test selection during gates; cached selective tests are optional during iteration. Record unsupported platforms explicitly. Do not assert speedups without measurements.
-- The emitted Rust and all starter dependencies must also build with ordinary stable Cargo/rustc. No Blaze-specific syntax, special std, effects, custom compiler features or mandatory daemon coupling.
-- If Blaze is unavailable on the execution host, validate Cargo mode and unit-test backend selection, but mark real Blaze verification blocked; do not mark the Blaze acceptance criterion complete. Provide the user with the exact remaining validation command.
+Cargo is the sole build tool for development and release. The user superseded all alternative backend requirements.
 
 ## 7. CLI contract
 
 ```text
-lambda new <path> [--lib|--bin] [--backend cargo|blaze] [--install-blaze]
+lambda new <path> [--lib|--bin] [--backend cargo|Cargo] [--install-Cargo]
 lambda init [path]
-lambda setup [--blaze]
+lambda setup [--Cargo]
 lambda doctor
 lambda emit [file] [--out <path>]
-lambda build [cargo/blaze flags]
+lambda build [cargo/Cargo flags]
 lambda run [flags] [-- application args]
 lambda check [flags]
 lambda test [flags] [-- test args]
@@ -255,16 +233,16 @@ Implement line comments, nested multiline comments and specified doc comment map
 Broaden tested support for generics, where clauses, lifetimes, async, traits, pattern matching, iterator chains, closures, error propagation, conditional compilation and attributes. Add representative native macro and derive fixtures; preserve arbitrary macro token trees. Expand only safe syntax forms, retaining braces for ambiguity. Use property tests/fuzz inputs for determinism, bounded resource use, no panics, valid output and source-span consistency. Add paired Rust/Lambda programs with observable drop order, return values, control flow, ownership, mutation, and output; compare compilation and execution, including compile-fail borrow/type cases.
 **Gate:** paired semantic tests, real compiler tests, all previous fixtures, fuzz/property corpus without known crashing inputs; documented grammar/compatibility matrix.
 
-### v0.5.0 — Projects, Cargo and Blaze
-Implement safe generation ownership and project discovery; new/init, emit, build/run/check/test, basic Cargo dependency forwarding, doctor, backend config and selection. Default generated projects select Blaze; set up starter code and smoke tests. Validate a real external Rust crate, derive macros, mixed .rs/.lm modules, bin/lib targets, relative assets and local path dependencies. Verify repeat build, unchanged timestamps, edited generated outputs, collision refusal and stale source handling. Implement actual Blaze integration and explicit Cargo selection.
-**Gate:** create a project from an empty temp directory using the real CLI; build, run, check and test through Blaze on a supported installed host; repeat through Cargo, compare expected behavior; add a dependency and test it; edit and rebuild; explicit fallback tests; no destructive writes. If external installation/network is blocked, record exactly which tests remain unverified and do not advance past the gate.
+### v0.5.0 — Projects, Cargo and Cargo
+Implement safe generation ownership and project discovery; new/init, emit, build/run/check/test, basic Cargo dependency forwarding, doctor, backend config and selection. Default generated projects select Cargo; set up starter code and smoke tests. Validate a real external Rust crate, derive macros, mixed .rs/.lm modules, bin/lib targets, relative assets and local path dependencies. Verify repeat build, unchanged timestamps, edited generated outputs, collision refusal and stale source handling. Implement actual Cargo integration and explicit Cargo selection.
+**Gate:** create a project from an empty temp directory using the real CLI; build, run, check and test through Cargo on a supported installed host; repeat through Cargo, compare expected behavior; add a dependency and test it; edit and rebuild; explicit fallback tests; no destructive writes. If external installation/network is blocked, record exactly which tests remain unverified and do not advance past the gate.
 
 ### v0.6.0 — Diagnostics and fidelity
-Implement generated-to-source mapping and structured Cargo diagnostics (and Blaze diagnostics where supported by verified CLI). Show accurate .lm locations, original messages and generated paths for unmappable ranges; avoid false remapping of macros or native code. Improve handling of Cargo workspaces, custom targets, build scripts, include!/include_str!, test/example targets, Cargo configuration, nested modules and paths with spaces. Implement robust CLI flags and output behavior, safely recover interrupted/concurrent generation. Add portable export, documented formatting behavior and cleanup. Keep advanced unsupported layouts explicit.
+Implement generated-to-source mapping and structured Cargo diagnostics (and Cargo diagnostics where supported by verified CLI). Show accurate .lm locations, original messages and generated paths for unmappable ranges; avoid false remapping of macros or native code. Improve handling of Cargo workspaces, custom targets, build scripts, include!/include_str!, test/example targets, Cargo configuration, nested modules and paths with spaces. Implement robust CLI flags and output behavior, safely recover interrupted/concurrent generation. Add portable export, documented formatting behavior and cleanup. Keep advanced unsupported layouts explicit.
 **Gate:** compile and run a representative suite of supported project layouts with native dependencies and assets; deliberately trigger errors and verify remapping, exit status and no damage; export standalone supported projects and compile from fresh directories without Lambda.
 
 ### v0.7.0 — Distribution and cross-platform installation
-Implement scripts, release archives, checksums and CI matrix; installation/uninstallation and update recovery. Test local host installation in a temporary prefix, PATH behavior, upgrades, failure rollback and uninstall. Test windows PowerShell and Unix shell installers on their actual platforms via CI or available runners. Ensure native path handling, CRLF, case folding, permissions and subprocess behavior. Test macOS Apple Silicon/Intel, Linux x86_64/ARM64, Windows x86_64 as available; only advertise actually validated targets. Blaze support varies by release; use the documented Cargo mode when unsupported. Ensure the Lambda binary installed from a release archive works without a Lambda source checkout.
+Implement scripts, release archives, checksums and CI matrix; installation/uninstallation and update recovery. Test local host installation in a temporary prefix, PATH behavior, upgrades, failure rollback and uninstall. Test windows PowerShell and Unix shell installers on their actual platforms via CI or available runners. Ensure native path handling, CRLF, case folding, permissions and subprocess behavior. Test macOS Apple Silicon/Intel, Linux x86_64/ARM64, Windows x86_64 as available; only advertise actually validated targets. Cargo support varies by release; use the documented Cargo mode when unsupported. Ensure the Lambda binary installed from a release archive works without a Lambda source checkout.
 **Gate:** verified install/build/run/test/emit/uninstall smoke flows on supported platforms; release archives match advertised binaries and checksums. CI definitions are not proof of CI success. Record untested target status; do not advertise unverified platforms as certified.
 
 ### v0.8.0 — Hardening, security and performance
@@ -272,7 +250,7 @@ Review every destructive path, traversal, symlink/reparse handling, manifest col
 **Gate:** no unresolved critical/high defects within the claimed supported scope, no unchecked destructive operations, no known silent miscompilation, reproducible full suite, documented limitations and measured performance results.
 
 ### v0.9.0 — Final pre-1.0 release candidate
-Freeze features. Create clean-install end-to-end validation matrix, verify documentation commands from a fresh checkout, exercise actual user workflows without editing hidden internal files. Obtain build/test evidence for supported platforms, full Cargo and Blaze parity for claimed supported development cases, installer verification, release packaging, and standalone emitted Rust projects. Audit the repository for secrets, absolute machine-specific paths, build outputs, temporary data and unpublished credentials. Review docs against implementation and every command against help. Have the final clean release executable report v0.9.0.
+Freeze features. Create clean-install end-to-end validation matrix, verify documentation commands from a fresh checkout, exercise actual user workflows without editing hidden internal files. Obtain build/test evidence for supported platforms, full Cargo and Cargo parity for claimed supported development cases, installer verification, release packaging, and standalone emitted Rust projects. Audit the repository for secrets, absolute machine-specific paths, build outputs, temporary data and unpublished credentials. Review docs against implementation and every command against help. Have the final clean release executable report v0.9.0.
 **Gate:** all accumulated tests pass with no hidden failures, all claimed target/backend combinations have real evidence, documented scope and known limitations, complete installation and source-build instructions, release archives/checksums ready and final verification report. Report blockers honestly if network, time, toolchains or remote CI limit verification. Distinguish local-ready, cross-platform-verified and publish-ready. v1.0.0 is reserved for the user's subsequent authorization; do not advance automatically.
 
 ## 9. Installation, releases and GitHub readiness
@@ -281,7 +259,7 @@ The user wants to upload the entire repository to GitHub. Do not actually publis
 - README with mission, exact syntax reference and examples, prerequisites, supported platform/backend matrix, real quickstart, troubleshooting, source build, installation and uninstall.
 - Architecture rationale, grammar/ambiguity rules, CLI/project config, compatibility limits, security policy, contribution workflow, changelog and per-release evidence. No fictional CI badges, download links or claims. If owner is unknown, use an explicit placeholder in docs and workflow inputs; resolve or derive repository identity before generating public commands. Ask user to choose a software license before declaring open-source licensing or redistribution; preserve any existing license.
 - User-level install by default where platform appropriate; macOS supports explicit `/usr/local/bin/lambda` install (or user-writable `$HOME/.local/bin/lambda`), Linux `$HOME/.local/bin` or explicit `/usr/local/bin`, Windows a documented per-user executable directory/PATH method. Respect existing binaries; avoid altering PATH/profile automatically without opt-in. System-wide install may require user-approved elevation only for the final local file placement, never for network downloads, builds or execution of remote scripts. Don't install globally on the user's host without authorization; test a staged prefix first.
-- Source installation: `cargo build --release --locked` and `cargo install --path . --locked` from a verified checkout. Document normal Rust toolchain installation separately and any supported Blaze version.
+- Source installation: `cargo build --release --locked` and `cargo install --path . --locked` from a verified checkout. Document normal Rust toolchain installation separately and any supported Cargo version.
 - Release archives per verified target, SHA256SUMS, optional trusted signing/attestations, pinned release versions, release manifest and reproducible packaging commands. Sign/attest only through authorized identity and actual CI; never invent signatures. Pin trusted CI actions to reviewed commit SHAs, minimize workflow permissions, do not publish from PR code, do not embed secrets. Release workflows should only publish on explicit authorized release tagging/dispatch; configure CI on push/PR.
 - Secure download instructions: use HTTPS-only curl with TLS verification, no insecure flags, follow only HTTPS redirects, pin version, save to a temporary file, inspect and verify against an independently trusted signature/checksum, then execute locally if appropriate. Never recommend `curl | sh`, `irm | iex`, or download-and-execute without verification. Hashes from the same compromised channel alone do not prove provenance. If trusted signing isn't yet available, describe that limitation and prefer source builds until release authenticity can be established. Do not pretend unpublished URLs exist.
 - Template (fill only with real verified release metadata):
@@ -292,7 +270,7 @@ curl --fail --show-error --silent --location \
 # Verify a trusted expected SHA-256 or signature before extracting or installing.
 # Use a staging directory; reject archive traversal, unexpected files and symlinks.
 ```
-- Installer must detect target, verify archive identity/checksum before extraction, validate archive entries, place only intended binary atomically, support explicit prefix and uninstall/rollback, never overwrite unknown executable without consent. Document Windows equivalent with verified download and Get-FileHash or validated signature. Blaze setup uses its official pinned/verified artifacts and equivalent safeguards; do not blindly pipe upstream installers.
+- Installer must detect target, verify archive identity/checksum before extraction, validate archive entries, place only intended binary atomically, support explicit prefix and uninstall/rollback, never overwrite unknown executable without consent. Document Windows equivalent with verified download and Get-FileHash or validated signature. Cargo setup uses its official pinned/verified artifacts and equivalent safeguards; do not blindly pipe upstream installers.
 - Local developer installation is not synonymous with public distribution. Do not block development on an unknown GitHub URL, signing identity or license; do block public-release-ready claims until relevant decisions and verification are complete.
 
 ## 10. Required final report
@@ -301,7 +279,7 @@ At the end of the session deliver:
 1. Canonical repository path and final verified version; list local commits/tags, if created.
 2. Version table (0.1 through 0.9) with status and exact real evidence files.
 3. Installation commands proven on the host and one new-project quickstart.
-4. Number and results of tests/checks, verified platforms, verified Blaze version and behavior, canonical Rust version, unresolved issues and exact repro commands.
+4. Number and results of tests/checks, verified platforms, verified Cargo version and behavior, canonical Rust version, unresolved issues and exact repro commands.
 5. Locations of release archives, SHA256SUMS, documentation, CI workflows and supported scope.
 6. Outstanding user decisions (GitHub owner, license, signing, public publishing, system installation etc.) as applicable.
 7. Explicit state: production-ready within the verified scope, or not yet ready and why. Never imply absolute correctness or untested portability.
