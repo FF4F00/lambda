@@ -1,0 +1,26 @@
+#!/bin/bash
+set -euo pipefail
+scripts/package
+folder="$PWD/dist/v$(target/release/lambda --version | awk '{print $2}')"
+read -r hash archive < "$folder/SHA256SUMS"
+base=$(mktemp -d)
+trap 'rm -rf "$base"' EXIT
+prefix="$base/my prefix"
+installer="$PWD/scripts/install"
+for step in install upgrade; do "$installer" "$prefix" "$folder/$archive" "$hash"; done
+if "$installer" "$prefix" "$folder/$archive" bad; then exit 1; fi
+export PATH="$prefix/bin:$PATH"
+cd "$base"
+[[ $(command -v lambda) == "$prefix/bin/lambda" ]] || exit 1
+lambda --version
+lambda new hello
+cd hello
+lambda build
+[[ $(lambda run) == "Hello, Lambda!" ]] || exit 1
+lambda test
+lambda emit --out ../portable
+cd ../portable
+[[ $(cargo run --locked) == "Hello, Lambda!" ]] || exit 1
+"$installer" "$prefix" --uninstall
+[[ ! -e "$prefix/bin/lambda" ]] || exit 1
+echo 'Installation, replacement, rejected checksum, application, export and uninstall passed'
