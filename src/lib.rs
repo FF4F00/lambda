@@ -151,30 +151,126 @@ fn lex(s: &str) -> Result<Vec<u8>, Vec<Diagnostic>> {
     Ok(mask)
 }
 
+fn header(s: &str) -> bool {
+    let mut h = s.trim();
+    while let Some((word, rest)) = h.split_once(' ') {
+        if matches!(
+            word,
+            "pub"
+                | "pub(crate)"
+                | "pub(super)"
+                | "async"
+                | "unsafe"
+                | "const"
+                | "default"
+                | "extern"
+        ) {
+            h = rest.trim_start()
+        } else {
+            break;
+        }
+    }
+    let first = h
+        .split(|c: char| !c.is_alphanumeric() && c != '_')
+        .next()
+        .unwrap();
+    match first {
+        "fn" => {
+            h.contains(')')
+                && !h.ends_with("where")
+                && !h.ends_with('+')
+                && !h.ends_with("->")
+                && !h.contains(" where ")
+        }
+        "struct" | "enum" | "impl" | "mod" | "trait" => {
+            !h.contains(" where ") && (!h.contains('<') || h.ends_with('>') || h.contains(" for "))
+        }
+        "if" | "while" | "match" | "for" => h.len() > first.len(),
+        "else" | "loop" => true,
+        _ => h.contains("= match "),
+    }
+}
 fn blocks(s: &str, mask: &[u8], changes: &mut Changes) -> Result<(), Vec<Diagnostic>> {
+    let nl = if s.contains("\r\n") { "\r\n" } else { "\n" };
     let mut pos = 0;
-    let mut open = None;
+    let mut depth = 0usize;
+    let mut stack: Vec<(usize, usize, usize)> = vec![];
+    let mut pending = None;
+    let mut signature = None;
     for line in s.split_inclusive('\n') {
         let start = pos;
         pos += line.len();
-        let code = std::str::from_utf8(&mask[start..pos]).unwrap().trim_end();
+        let code = std::str::from_utf8(&mask[start..pos]).unwrap().trim();
         if code.is_empty() {
             continue;
         }
-        if let Some(at) = open.take() {
-            if !code.starts_with(' ') {
+        let indent = line.len() - line.trim_start_matches([' ', '\t']).len();
+        let leading = code.bytes().take_while(|b| b")]}".contains(b)).count();
+        let level = depth.saturating_sub(leading);
+        let colon = code.ends_with(':') && !code.ends_with("::");
+        if (pending.is_some() || !stack.is_empty() || colon) && line[..indent].contains('\t') {
+            return Err(error(start, "use spaces for indentation"));
+        }
+        if let Some((base, d, at)) = pending.take() {
+            if indent <= base || level < d {
                 return Err(error(at, "expected indented body"));
             }
-            changes.push((s.len()..s.len(), String::from("\n}")))
+            stack.push((base, indent, d))
         }
-        if code.starts_with("fn ") && code.ends_with("):") {
-            let at = start + code.len() - 1;
+        let mut close = String::new();
+        while let Some(&(base, body, d)) = stack.last() {
+            if level > d || (level == d && indent >= body) {
+                break;
+            }
+            if level == d && indent > base {
+                return Err(error(start, "inconsistent dedent"));
+            }
+            stack.pop();
+            close.push_str(&format!("{}{}{nl}", " ".repeat(base), "}"));
+        }
+        if !close.is_empty() {
+            changes.push((start..start, close))
+        }
+        if signature.is_none()
+            && code.split_whitespace().take(5).any(|w| w == "fn")
+            && code.contains('(')
+            && !code.contains(')')
+        {
+            signature = Some((indent, depth))
+        }
+        for c in code.bytes() {
+            match c {
+                b'(' | b'[' | b'{' => depth += 1,
+                b')' | b']' | b'}' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+        let sig = signature.filter(|&(_, d)| depth == d && code.contains(')'));
+        if sig.is_some() {
+            signature = None
+        }
+        if colon && (sig.is_some() || header(&code[..code.len() - 1])) {
+            let at = start + mask[start..pos].iter().rposition(|&c| c == b':').unwrap();
             changes.push((at..at + 1, " {".into()));
-            open = Some(at)
+            pending = Some((sig.map_or(indent, |x| x.0), depth, at))
         }
     }
-    if let Some(at) = open {
+    if let Some((_, _, at)) = pending {
         return Err(error(at, "missing body"));
+    }
+    let mut end = String::new();
+    for (base, _, _) in stack.into_iter().rev() {
+        if !end.is_empty() || !s.ends_with('\n') {
+            end.push_str(nl)
+        }
+        end.push_str(&" ".repeat(base));
+        end.push('}');
+    }
+    if !end.is_empty() {
+        if s.ends_with('\n') {
+            end.push_str(nl)
+        }
+        changes.push((s.len()..s.len(), end))
     }
     Ok(())
 }

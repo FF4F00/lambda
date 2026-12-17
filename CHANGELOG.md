@@ -1,2 +1,3 @@
 # Lambda changes
 - 0.1.0 — lexer
+- 0.2.0 — layout

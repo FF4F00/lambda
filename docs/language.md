@@ -1,0 +1,1 @@
+Rust 2024. End a header with a standalone colon and indent the body with spaces. See examples/blocks.lm for supported forms. Use native braces for empty bodies, where clauses, closures, complex bounds, labels and ambiguous syntax. Keep punctuation including dedented semicolons. Align else with if. Use standard Rust inside macros.

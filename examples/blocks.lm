@@ -1,0 +1,30 @@
+mod domain:
+    pub struct S:
+        pub x: i32,
+    pub enum E:
+        A,
+    pub trait T:
+        fn value(&self) -> i32;
+    impl T for S:
+        fn value(
+            &self
+        ) -> i32:
+            self.x
+use domain::*;
+fn main():
+    let s = S { x: 3 };
+    for i in 0..1:
+        if i == 1:
+            panic!();
+        else if i == 0:
+            println!("{}", s.value());
+        else:
+            unreachable!();
+    while false:
+        break;
+    loop:
+        break;
+    let x = match E::A:
+        E::A => 4,
+    ;
+    println!("{x}");

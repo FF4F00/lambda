@@ -62,3 +62,26 @@ fn malformed() {
     assert!(!o.status.success());
     assert!(String::from_utf8_lossy(&o.stderr).contains(":1:1"));
 }
+#[test]
+fn blocks() {
+    assert_eq!(execute(include_str!("../examples/blocks.lm")), "3\n4\n")
+}
+#[test]
+fn layout() {
+    assert_eq!(
+        transpile("fn f():\r\n    loop:\r\n        break;")
+            .unwrap()
+            .source,
+        "fn f() {\r\n    loop {\r\n        break;\r\n    }\r\n}"
+    );
+    for s in [
+        "fn f():\n// x",
+        "fn f():\n\tx",
+        "fn f():\n    x\n  y",
+        "fn f():\nx",
+    ] {
+        assert!(transpile(s).is_err())
+    }
+    let s = "fn f<T:\n Copy>() { let x:\n i32 = 1; 'out: loop {break 'out;} a::\n b(); }";
+    assert_eq!(transpile(s).unwrap().source, s)
+}
