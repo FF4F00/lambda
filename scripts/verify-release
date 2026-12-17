@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+base=$(mktemp -d)
+trap 'rm -rf "$base"' EXIT
+git checkout-index -a --prefix="$base/tree/"
+cd "$base/tree"
+scripts/check
+scripts/smoke
+test "$(target/release/lambda --version)" = 'lambda 0.9.0'
+target/release/lambda emit examples/hello.lm > "$base/main.rs"
+rustc --edition=2024 "$base/main.rs" -o "$base/example"
+test "$("$base/example")" = 'Hello, Lambda!'
+prefix="$base/prefix"
+cargo install --path . --locked --root "$prefix"
+export PATH="$prefix/bin:$PATH"
+cd "$prefix"
+lambda doctor
+lambda new hello
+cd hello
+test "$(lambda run)" = 'Hello, Lambda!'
+lambda test
+lambda check
+lambda clean
+cargo uninstall --root "$prefix" lambda
+echo 'Clean index, fresh target, archive and source workflows passed'

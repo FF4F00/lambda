@@ -9,6 +9,7 @@ cargo generate-lockfile
 scripts/check >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 if (( $1 >= 7 )); then scripts/smoke >>"$log" 2>&1 || { tail -30 "$log";exit 1; }; fi
 if (( $1 >= 8 )); then scripts/bench >>"$log" 2>&1; fi
+if (( $1 == 9 )); then git add .; scripts/verify-release >>"$log" 2>&1 || { tail -25 "$log"; exit 1; }; fi
 sed -E -i "" "s|(/private)?/var/folders/[^ ]+/T/|\$TMPDIR/|g" "$log"
 sed -i "" "s|$HOME|\$HOME|g" "$log"
 echo "- $v — $2" | tee -a CHANGELOG.md >>docs/progress.md

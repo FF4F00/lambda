@@ -7,3 +7,4 @@
 - 0.6.0 — Diagnostics, workspace generation, recovery and standalone export
 - 0.7.0 — Local macOS packaging and staged installer
 - 0.8.0 — Generation safeguards, regression corpus and performance measurements
+- 0.9.0 — Cargo-only local release candidate for Apple Silicon macOS

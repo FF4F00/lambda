@@ -8,3 +8,6 @@ Local development on macOS arm64. Network DNS unavailable for rustup. Stable ins
 - 0.6.0 — Diagnostics, workspace generation, recovery and standalone export
 - 0.7.0 — Local macOS packaging and staged installer
 - 0.8.0 — Generation safeguards, regression corpus and performance measurements
+
+The Cargo-only directive supersedes the original backend requirements. No global tools were removed. Local verification covers Apple Silicon macOS. Other CI targets, a complete advisory scan, release signing, licensing and publication remain outstanding. Earlier commits contain local paths in build logs. Review history before public distribution.
+- 0.9.0 — Cargo-only local release candidate for Apple Silicon macOS
