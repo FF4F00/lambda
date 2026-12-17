@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod diagnostics;
 mod project;
 use std::{env, fs, io::Write, path::Path};
 fn main() {
@@ -29,7 +30,7 @@ fn run() -> Result<(), String> {
     match a.as_slice() {
         ["--version"] => println!("lambda {}", env!("CARGO_PKG_VERSION")),
         ["--help"] => println!(
-            "lambda emit [FILE.lm [--out FILE.rs]] | new PATH [--lib|--bin] | init [PATH] | doctor | build | run | check | test | add | remove | update | clean."
+            "lambda emit [--out NEW_DIR] | emit [FILE.lm [--out FILE.rs]] | new PATH [--lib|--bin] | init [PATH] | doctor | build | run | check | test | add | remove | update | clean."
         ),
         ["emit", f] => print!("{}", emit(f)?),
         ["emit", f, "--out", p] if Path::new(p).extension().is_some_and(|x| x == "rs") => {

@@ -5,3 +5,4 @@ Local development on macOS arm64. Network DNS unavailable for rustup. Stable ins
 - 0.4.0 — semantics
 
 - 0.5.0 — Cargo-only projects
+- 0.6.0 — Diagnostics, workspace generation, recovery and standalone export

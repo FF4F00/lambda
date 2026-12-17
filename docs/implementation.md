@@ -15,7 +15,7 @@ Keep this implementation deliberately small. Use standard Rust and carefully sel
 ### Initial inspection
 
 - Resolve the actual home path. Create `$HOME/Workspace/lambda` only if missing; inspect existing contents and preserve user work. If the session cannot reach the user's intended machine, report that rather than pretending a sandbox path is the user's home.
-- Inspect available Rust, Cargo, rustfmt, Clippy, Cargo, OS, architecture, filesystem behavior, Git availability, and network constraints. Record versions and outcomes.
+- Inspect available Rust, Cargo, rustfmt, Clippy, OS, architecture, filesystem behavior, Git availability, and network constraints. Record versions and outcomes.
 - Use a pinned stable Rust toolchain verified on the host, edition 2024 if supported, and a committed Cargo.lock for the CLI. Select a realistic MSRV and actually check it.
 - Use Git locally for version checkpoints; initialize only if appropriate. Do not push, publish, create a remote, change existing global Git settings, or invent a GitHub owner. Do not detach current work or reset user changes.
 - Maintain `AGENTS.md` with engineering constraints, `docs/implementation.md` with this plan, `docs/progress.md` with durable checkpoints, and `CHANGELOG.md` with verified version history.
@@ -44,7 +44,7 @@ cargo test --workspace --all-targets --locked
 cargo test --workspace --doc --locked
 cargo build --release --locked
 ```
-Run the actual tests, not just compilation. Where feature combinations exist, test supported combinations. For release verification repeat on a clean checkout and fresh target directory. Cargo's affected-test cache may accelerate iteration, but cannot replace full canonical testing. Run the full Cargo selected suite using its verified current CLI (official documentation at time of writing shows `Cargo test -- --run-all`). A missing external tool is not a successful test.
+Run the actual tests, not just compilation. Where feature combinations exist, test supported combinations. For release verification repeat on a clean checkout and fresh target directory. 
 
 ## 3. Language contract
 
@@ -129,7 +129,6 @@ lambda/
     transform.rs
     diagnostics.rs
     project.rs
-    backend.rs
   tests/
     fixtures/
     integration/
@@ -151,7 +150,7 @@ The exact module decomposition may be simplified. Expose a deterministic public 
 ```rust
 pub fn transpile(source: &str) -> Result<TranspiledSource, Vec<Diagnostic>>;
 ```
-Result includes generated source and source map. No filesystem, process, or network access inside the transformation core. Procedural shell handles paths, manifest discovery, Cargo/Cargo invocation and diagnostics. Invoke subprocesses with argument arrays, not interpolated shell commands. Keep dependencies small. Audit transitive licensing, security and implementation language; report unavoidable toolchain boundaries separately. Do not silently add native-code libraries to the Lambda executable.
+Result includes generated source and source map. No filesystem, process, or network access inside the transformation core. Procedural shell handles paths, manifest discovery, Cargo invocation and diagnostics. Invoke subprocesses with argument arrays, not interpolated shell commands. Keep dependencies small. Audit transitive licensing, security and implementation language; report unavoidable toolchain boundaries separately. Do not silently add native-code libraries to the Lambda executable.
 
 ## 5. Project creation and generated files
 
@@ -196,12 +195,11 @@ Cargo is the sole build tool for development and release. The user superseded al
 ## 7. CLI contract
 
 ```text
-lambda new <path> [--lib|--bin] [--backend cargo|Cargo] [--install-Cargo]
+lambda new <path> [--lib|--bin]
 lambda init [path]
-lambda setup [--Cargo]
 lambda doctor
 lambda emit [file] [--out <path>]
-lambda build [cargo/Cargo flags]
+lambda build [cargo flags]
 lambda run [flags] [-- application args]
 lambda check [flags]
 lambda test [flags] [-- test args]
@@ -213,7 +211,7 @@ lambda clean
 lambda --help
 lambda --version
 ```
-Define backend flag placement in help and tests. Implement argument forwarding for tested subsets and explicit rejection of unsupported flags. A regular Cargo project with no .lm files may be built without mutation. `doctor` reports tool versions, selected backend, supported modes, and actionable missing prerequisites without installing anything. `fmt` initially checks/normalizes only explicitly supported Lambda formatting rules (or delegates generated Rust formatting in an export); never run rustfmt over .lm or reverse-transpile formatted Rust. If Lambda formatting is not implemented, omit the command or make its limited generated-Rust mode explicit; no misleading no-op. `clean` maintains ownership protections and forwards supported Cargo cleanup.
+Implement argument forwarding for tested subsets and explicit rejection of unsupported flags. A regular Cargo project with no .lm files may be built without mutation. `doctor` reports tool versions, selected backend, supported modes, and actionable missing prerequisites without installing anything. `fmt` initially checks/normalizes only explicitly supported Lambda formatting rules (or delegates generated Rust formatting in an export); never run rustfmt over .lm or reverse-transpile formatted Rust. If Lambda formatting is not implemented, omit the command or make its limited generated-Rust mode explicit; no misleading no-op. `clean` maintains ownership protections and forwards supported Cargo cleanup.
 
 ## 8. Version-by-version deliverables
 
@@ -233,16 +231,16 @@ Implement line comments, nested multiline comments and specified doc comment map
 Broaden tested support for generics, where clauses, lifetimes, async, traits, pattern matching, iterator chains, closures, error propagation, conditional compilation and attributes. Add representative native macro and derive fixtures; preserve arbitrary macro token trees. Expand only safe syntax forms, retaining braces for ambiguity. Use property tests/fuzz inputs for determinism, bounded resource use, no panics, valid output and source-span consistency. Add paired Rust/Lambda programs with observable drop order, return values, control flow, ownership, mutation, and output; compare compilation and execution, including compile-fail borrow/type cases.
 **Gate:** paired semantic tests, real compiler tests, all previous fixtures, fuzz/property corpus without known crashing inputs; documented grammar/compatibility matrix.
 
-### v0.5.0 — Projects, Cargo and Cargo
-Implement safe generation ownership and project discovery; new/init, emit, build/run/check/test, basic Cargo dependency forwarding, doctor, backend config and selection. Default generated projects select Cargo; set up starter code and smoke tests. Validate a real external Rust crate, derive macros, mixed .rs/.lm modules, bin/lib targets, relative assets and local path dependencies. Verify repeat build, unchanged timestamps, edited generated outputs, collision refusal and stale source handling. Implement actual Cargo integration and explicit Cargo selection.
-**Gate:** create a project from an empty temp directory using the real CLI; build, run, check and test through Cargo on a supported installed host; repeat through Cargo, compare expected behavior; add a dependency and test it; edit and rebuild; explicit fallback tests; no destructive writes. If external installation/network is blocked, record exactly which tests remain unverified and do not advance past the gate.
+### v0.5.0 — Projects and Cargo
+Implement safe generation ownership and project discovery; new/init, emit, build/run/check/test, basic Cargo dependency forwarding, doctor. Default generated projects select Cargo; set up starter code and smoke tests. Validate a real external Rust crate, derive macros, mixed .rs/.lm modules, bin/lib targets, relative assets and local path dependencies. Verify repeat build, unchanged timestamps, edited generated outputs, collision refusal and stale source handling. Implement actual Cargo integration.
+**Gate:** create a project from an empty temp directory using the real CLI; build, run, check and test through Cargo on a supported installed host; repeat through Cargo, compare expected behavior; add a dependency and test it; edit and rebuild; no destructive writes. If external installation/network is blocked, record exactly which tests remain unverified and do not advance past the gate.
 
 ### v0.6.0 — Diagnostics and fidelity
-Implement generated-to-source mapping and structured Cargo diagnostics (and Cargo diagnostics where supported by verified CLI). Show accurate .lm locations, original messages and generated paths for unmappable ranges; avoid false remapping of macros or native code. Improve handling of Cargo workspaces, custom targets, build scripts, include!/include_str!, test/example targets, Cargo configuration, nested modules and paths with spaces. Implement robust CLI flags and output behavior, safely recover interrupted/concurrent generation. Add portable export, documented formatting behavior and cleanup. Keep advanced unsupported layouts explicit.
+Implement generated-to-source mapping and structured Cargo diagnostics. Show accurate .lm locations, original messages and generated paths for unmappable ranges; avoid false remapping of macros or native code. Improve handling of Cargo workspaces, custom targets, build scripts, include!/include_str!, test/example targets, Cargo configuration, nested modules and paths with spaces. Implement robust CLI flags and output behavior, safely recover interrupted/concurrent generation. Add portable export, documented formatting behavior and cleanup. Keep advanced unsupported layouts explicit.
 **Gate:** compile and run a representative suite of supported project layouts with native dependencies and assets; deliberately trigger errors and verify remapping, exit status and no damage; export standalone supported projects and compile from fresh directories without Lambda.
 
 ### v0.7.0 — Distribution and cross-platform installation
-Implement scripts, release archives, checksums and CI matrix; installation/uninstallation and update recovery. Test local host installation in a temporary prefix, PATH behavior, upgrades, failure rollback and uninstall. Test windows PowerShell and Unix shell installers on their actual platforms via CI or available runners. Ensure native path handling, CRLF, case folding, permissions and subprocess behavior. Test macOS Apple Silicon/Intel, Linux x86_64/ARM64, Windows x86_64 as available; only advertise actually validated targets. Cargo support varies by release; use the documented Cargo mode when unsupported. Ensure the Lambda binary installed from a release archive works without a Lambda source checkout.
+Implement scripts, release archives, checksums and CI matrix; installation/uninstallation and update recovery. Test local host installation in a temporary prefix, PATH behavior, upgrades, failure rollback and uninstall. Test windows PowerShell and Unix shell installers on their actual platforms via CI or available runners. Ensure native path handling, CRLF, case folding, permissions and subprocess behavior. Test macOS Apple Silicon/Intel, Linux x86_64/ARM64, Windows x86_64 as available; only advertise actually validated targets. Ensure the Lambda binary installed from a release archive works without a Lambda source checkout.
 **Gate:** verified install/build/run/test/emit/uninstall smoke flows on supported platforms; release archives match advertised binaries and checksums. CI definitions are not proof of CI success. Record untested target status; do not advertise unverified platforms as certified.
 
 ### v0.8.0 — Hardening, security and performance
@@ -250,7 +248,7 @@ Review every destructive path, traversal, symlink/reparse handling, manifest col
 **Gate:** no unresolved critical/high defects within the claimed supported scope, no unchecked destructive operations, no known silent miscompilation, reproducible full suite, documented limitations and measured performance results.
 
 ### v0.9.0 — Final pre-1.0 release candidate
-Freeze features. Create clean-install end-to-end validation matrix, verify documentation commands from a fresh checkout, exercise actual user workflows without editing hidden internal files. Obtain build/test evidence for supported platforms, full Cargo and Cargo parity for claimed supported development cases, installer verification, release packaging, and standalone emitted Rust projects. Audit the repository for secrets, absolute machine-specific paths, build outputs, temporary data and unpublished credentials. Review docs against implementation and every command against help. Have the final clean release executable report v0.9.0.
+Freeze features. Create clean-install end-to-end validation matrix, verify documentation commands from a fresh checkout, exercise actual user workflows without editing hidden internal files. Obtain build/test evidence for supported platforms, Cargo verification for claimed supported development cases, installer verification, release packaging, and standalone emitted Rust projects. Audit the repository for secrets, absolute machine-specific paths, build outputs, temporary data and unpublished credentials. Review docs against implementation and every command against help. Have the final clean release executable report v0.9.0.
 **Gate:** all accumulated tests pass with no hidden failures, all claimed target/backend combinations have real evidence, documented scope and known limitations, complete installation and source-build instructions, release archives/checksums ready and final verification report. Report blockers honestly if network, time, toolchains or remote CI limit verification. Distinguish local-ready, cross-platform-verified and publish-ready. v1.0.0 is reserved for the user's subsequent authorization; do not advance automatically.
 
 ## 9. Installation, releases and GitHub readiness
@@ -270,7 +268,7 @@ curl --fail --show-error --silent --location \
 # Verify a trusted expected SHA-256 or signature before extracting or installing.
 # Use a staging directory; reject archive traversal, unexpected files and symlinks.
 ```
-- Installer must detect target, verify archive identity/checksum before extraction, validate archive entries, place only intended binary atomically, support explicit prefix and uninstall/rollback, never overwrite unknown executable without consent. Document Windows equivalent with verified download and Get-FileHash or validated signature. Cargo setup uses its official pinned/verified artifacts and equivalent safeguards; do not blindly pipe upstream installers.
+- Installer must detect target, verify archive identity/checksum before extraction, validate archive entries, place only intended binary atomically, support explicit prefix and uninstall/rollback, never overwrite unknown executable without consent. Document Windows equivalent with verified download and Get-FileHash or validated signature.
 - Local developer installation is not synonymous with public distribution. Do not block development on an unknown GitHub URL, signing identity or license; do block public-release-ready claims until relevant decisions and verification are complete.
 
 ## 10. Required final report
