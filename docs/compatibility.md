@@ -1,0 +1,1 @@
+Rust 2024 on macOS arm64. Tested with rustc 1.100.1. Native braces required for async expressions, closure bodies, where clauses, complex bounds and macro DSLs. See tests/core.rs for paired runtime and compile-error cases. Other hosts unverified.

@@ -113,7 +113,6 @@ fn lex(s: &str, changes: &mut Changes) -> Result<Vec<u8>, Vec<Diagnostic>> {
             }
             if protected == 0 {
                 mask[start] = b'X';
-                mask[i - 1] = b'X'
             }
             continue;
         }
