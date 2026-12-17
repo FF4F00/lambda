@@ -1,0 +1,41 @@
+#![forbid(unsafe_code)]
+use std::{env, fs, io::Write, path::Path};
+fn main() {
+    if let Err(e) = run() {
+        eprintln!("{e}");
+        std::process::exit(1)
+    }
+}
+fn emit(file: &str) -> Result<String, String> {
+    if !file.ends_with(".lm") {
+        return Err("expected .lm source".into());
+    }
+    let s = fs::read_to_string(file).map_err(|e| e.to_string())?;
+    lambda::transpile(&s).map(|t| t.source).map_err(|ds| {
+        let d = &ds[0];
+        let p = &s[..d.offset];
+        format!(
+            "{file}:{}:{}: {}",
+            p.lines().count() + usize::from(p.is_empty() || p.ends_with('\n')),
+            p.rsplit('\n').next().unwrap().len() + 1,
+            d.message
+        )
+    })
+}
+fn run() -> Result<(), String> {
+    let args = env::args().skip(1).collect::<Vec<_>>();
+    let a = args.iter().map(String::as_str).collect::<Vec<_>>();
+    match a.as_slice() {
+        ["--version"] => println!("lambda {}", env!("CARGO_PKG_VERSION")),
+        ["--help"] => println!("lambda emit FILE.lm [--out FILE.rs]"),
+        ["emit", f] => print!("{}", emit(f)?),
+        ["emit", f, "--out", p] if Path::new(p).extension().is_some_and(|x| x == "rs") => {
+            let s = emit(f)?;
+            fs::File::create_new(p)
+                .and_then(|mut w| w.write_all(s.as_bytes()))
+                .map_err(|e| e.to_string())?
+        }
+        _ => return Err("see lambda --help".into()),
+    }
+    Ok(())
+}

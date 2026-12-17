@@ -1,0 +1,13 @@
+#!/bin/bash
+set -e
+v=0.$1.0
+log=docs/verification/v$v.md
+cargo fmt
+scripts/check >"$log" 2>&1 || { tail -40 "$log"; exit 1; }
+sed -i '' "s/^version=.*/version=\"$v\"/" Cargo.toml
+cargo generate-lockfile
+scripts/check >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
+echo "- $v — $2" | tee -a CHANGELOG.md >>docs/progress.md
+git add .
+git commit -qm "$v $2"
+git tag v$v

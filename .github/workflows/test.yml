@@ -1,0 +1,11 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  cargo:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: rustup toolchain install 1.100.1 --component rustfmt,clippy
+      - run: RUSTUP_TOOLCHAIN=1.100.1 scripts/check

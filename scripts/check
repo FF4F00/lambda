@@ -1,0 +1,13 @@
+#!/bin/bash
+set -e
+rustc -V | grep '^rustc 1.100.1 '
+cargo -V
+rustfmt -V
+cargo clippy -V
+uname -smr
+git --version
+for args in 'fmt --all -- --check' 'check --workspace --all-targets --locked' 'clippy --workspace --all-targets --locked -- -D warnings' 'test --workspace --all-targets --locked' 'test --workspace --doc --locked' 'build --release --locked' 'tree --locked'; do
+ echo "cargo $args"
+ perl -e 'alarm 180;exec @ARGV' cargo $args
+ echo "exit 0"
+done
