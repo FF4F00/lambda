@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod project;
 use std::{env, fs, io::Write, path::Path};
 fn main() {
     if let Err(e) = run() {
@@ -27,7 +28,9 @@ fn run() -> Result<(), String> {
     let a = args.iter().map(String::as_str).collect::<Vec<_>>();
     match a.as_slice() {
         ["--version"] => println!("lambda {}", env!("CARGO_PKG_VERSION")),
-        ["--help"] => println!("lambda emit FILE.lm [--out FILE.rs]"),
+        ["--help"] => println!(
+            "lambda emit [FILE.lm [--out FILE.rs]] | new PATH [--lib|--bin] | init [PATH] | doctor | build | run | check | test | add | remove | update | clean. Place --backend cargo|blaze after the command and before --."
+        ),
         ["emit", f] => print!("{}", emit(f)?),
         ["emit", f, "--out", p] if Path::new(p).extension().is_some_and(|x| x == "rs") => {
             let s = emit(f)?;
@@ -35,7 +38,7 @@ fn run() -> Result<(), String> {
                 .and_then(|mut w| w.write_all(s.as_bytes()))
                 .map_err(|e| e.to_string())?
         }
-        _ => return Err("see lambda --help".into()),
+        _ => return project::run(&a).map_err(|e| e.to_string()),
     }
     Ok(())
 }

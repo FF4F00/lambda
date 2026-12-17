@@ -1,5 +1,6 @@
 #!/bin/bash
 set -e
+if (( $1 >= 5 )); then echo "This script only covers the first four Cargo milestones. See docs/implementation.md for further gates."; exit 1; fi
 v=0.$1.0
 log=docs/verification/v$v.md
 cargo fmt

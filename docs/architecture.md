@@ -1,0 +1,3 @@
+The library masks protected bytes, tracks explicit delimiters and indentation separately, then applies ordered edits. Source maps pair output and input byte ranges. Insertions have zero-width origins. The CLI runs tools directly and reports transformation errors with one-based byte columns. Compiler diagnostics still reference generated Rust.
+
+Project generation checks paths, headers and SHA-256 digests against .lambda/v1 under a file lock. It stages files before replacing individual outputs and commits the registry last. Each row stores the source path and hash. The output path replaces the .lm suffix with .rs. An interruption can require manual reconciliation. There is no multi-file transaction or protection against malicious concurrent directory replacement.

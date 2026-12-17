@@ -1,0 +1,1 @@
+Use trusted local projects only. Cargo and Blaze execute project code. Avoid concurrent external edits. Report security defects privately to the repository owner before public disclosure. No public contact has been designated.
