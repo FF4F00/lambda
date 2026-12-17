@@ -15,7 +15,7 @@ fn error(offset: usize, message: &'static str) -> Vec<Diagnostic> {
     vec![Diagnostic { offset, message }]
 }
 
-fn lex(s: &str) -> Result<Vec<u8>, Vec<Diagnostic>> {
+fn lex(s: &str, changes: &mut Changes) -> Result<Vec<u8>, Vec<Diagnostic>> {
     let b = s.as_bytes();
     let mut mask = vec![b' '; b.len()];
     let mut i = 0;
@@ -28,6 +28,34 @@ fn lex(s: &str) -> Result<Vec<u8>, Vec<Diagnostic>> {
         let c = b[i];
         i += 1;
         if c.is_ascii_whitespace() {
+            continue;
+        }
+        if protected == 0 && rest.starts_with(b"--") {
+            changes.push((start..start + 2, "// ".into()));
+            while i < b.len() && b[i] != b'\n' {
+                i += 1
+            }
+            continue;
+        }
+        if protected == 0 && rest.starts_with(b"{-") {
+            i += 1;
+            let mut n = 1;
+            while n > 0 {
+                if i >= b.len() {
+                    return Err(error(start, "unterminated Lambda comment"));
+                }
+                if b[i..].starts_with(b"{-") {
+                    n += 1;
+                    i += 2
+                } else if b[i..].starts_with(b"-}") {
+                    n -= 1;
+                    i += 2
+                } else {
+                    i += 1
+                }
+            }
+            let body = s[start + 2..i - 2].replace('*', " * ");
+            changes.push((start..i, format!("/* {body} */")));
             continue;
         }
         if rest.starts_with(b"//") {
@@ -276,7 +304,7 @@ fn blocks(s: &str, mask: &[u8], changes: &mut Changes) -> Result<(), Vec<Diagnos
 }
 pub fn transpile(s: &str) -> Result<TranspiledSource, Vec<Diagnostic>> {
     let mut changes = Changes::new();
-    let mask = lex(s)?;
+    let mask = lex(s, &mut changes)?;
     blocks(s, &mask, &mut changes)?;
     changes.sort_by_key(|(r, _)| r.start);
     let mut source = String::new();
@@ -284,6 +312,9 @@ pub fn transpile(s: &str) -> Result<TranspiledSource, Vec<Diagnostic>> {
     let mut last = 0;
     changes.push((s.len()..s.len(), String::new()));
     for (r, replacement) in changes {
+        if r.start < last {
+            return Err(error(r.start, "move comment to separate line"));
+        }
         let a = source.len();
         source.push_str(&s[last..r.start]);
         if last < r.start {

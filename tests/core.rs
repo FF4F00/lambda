@@ -85,3 +85,24 @@ fn layout() {
     let s = "fn f<T:\n Copy>() { let x:\n i32 = 1; 'out: loop {break 'out;} a::\n b(); }";
     assert_eq!(transpile(s).unwrap().source, s)
 }
+#[test]
+fn comments() {
+    assert_eq!(
+        execute(
+            r#"-- λ
+fn main(): -- test
+    {- */ panic!(); /* {- inner -}
+    **/ panic!(); -}
+    let n = 1 - -2;--/ text
+    println!("-- {{- -}} {n}");
+"#
+        ),
+        "-- {- -} 3\n"
+    );
+    assert!(transpile("{-").is_err());
+    assert_eq!(transpile("a--b").unwrap().source, "a// b");
+    assert_eq!(
+        transpile("m!(x--y, {- z -});").unwrap().source,
+        "m!(x--y, {- z -});"
+    );
+}
