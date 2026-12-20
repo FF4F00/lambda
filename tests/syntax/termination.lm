@@ -1,0 +1,27 @@
++- Module documentation
+-+ Square a number
+fn square(x:i32) -> i32
+    let result = x *
+        x ++ product
+    result
+
+fn main()
+    let a: i32
+    a = 2
+    let b = [a; 2]
+    let s = "λ"
+    let n = b.iter()
+        .sum::<i32>()
+    assert_eq!(square(n), 16)
+    assert_eq!(s, "λ")
+    let result = if n>1
+        n
+      else
+        0
+    let a = result
+        + 1
+    assert_eq!(a,5) ++- trailing block
+        ++- nested -++
+    -++
+-++ Documentation for the following item ++-
+fn value()->i32 { 2 }

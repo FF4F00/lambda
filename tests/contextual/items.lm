@@ -1,0 +1,37 @@
+pub(crate) mod internal
+    pub const N:usize=2
+    pub trait Shape
+        type Measurement
+        const DIMENSIONS:usize
+        fn area(&self)->Self::Measurement
+        fn description(&self)->&'static str
+            "shape"
+    pub struct Rect(pub u32)
+    impl Shape for Rect
+        type Measurement=u32
+        const DIMENSIONS:usize=2
+        fn area(&self)->u32
+            self.0*self.0
+    pub fn duplicate<T>(x:T)->T
+    where
+        T:Clone,
+    {
+        x.clone()
+    }
+    pub fn first<
+        'a,
+        T,
+        const M:usize,
+    >(x:&'a [T;M])->&'a T
+    where
+        T:Copy,
+        &x[0]
+unsafe extern "C"
+    fn abs(x:i32)->i32
+use internal::{Shape,Rect}
+fn main()
+    let mut val=internal::duplicate(2)
+    let r=&mut val
+    *r+=1
+    let a=[val;internal::N]
+    assert_eq!(Rect(*internal::first(&a)).area(),9)

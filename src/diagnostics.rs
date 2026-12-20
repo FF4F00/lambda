@@ -21,12 +21,16 @@ fn location(span: &Value) -> Option<String> {
         return None;
     }
     let start = (span["byte_start"].as_u64()? as usize).checked_sub(header.len())?;
-    let end = (span["byte_end"].as_u64()? as usize).checked_sub(header.len())?;
-    let (out, input) = t
-        .map
-        .iter()
-        .find(|(o, i)| o.contains(&start) && end <= o.end && o.len() == i.len())?;
-    let before = text.get(..input.start + (start - out.start))?;
+    // A primary span can cross several inferred delimiters. Map its start.
+    let (out, input) = t.map.iter().find(|(o, _)| o.contains(&start))?;
+    let before = text.get(
+        ..input.start
+            + if input.len() == out.len() {
+                start - out.start
+            } else {
+                0
+            },
+    )?;
     Some(format!(
         "{}:{}:{}",
         src.display(),

@@ -259,7 +259,7 @@ pub fn run(args: &[&str]) -> Result<()> {
                 write_new(
                     &format!("src/{target}.lm"),
                     if lib {
-                        "pub fn add(a:u32,b:u32)->u32:\n    a+b\n"
+                        "pub fn add(a:u32,b:u32)->u32\n    a+b\n"
                     } else {
                         include_str!("../examples/hello.lm")
                     },
@@ -268,7 +268,7 @@ pub fn run(args: &[&str]) -> Result<()> {
                 fs::create_dir("tests")?;
                 write_new(
                     "tests/smoke.lm",
-                    "#[test]\nfn smoke():\n    assert_eq!(2+2,4);\n",
+                    "#[test]\nfn smoke()\n    assert_eq!(2+2,4)\n",
                 )?;
                 write_new(
                     ".gitignore",

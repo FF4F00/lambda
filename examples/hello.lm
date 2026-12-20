@@ -1,2 +1,2 @@
-fn main():
-    println!("Hello, Lambda!");
+fn main()
+    println!("Hello, Lambda!")

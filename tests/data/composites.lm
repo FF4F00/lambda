@@ -1,0 +1,22 @@
+#[derive(Clone,Copy)]
+struct Point
+    x:i32,
+    y:i32,
+struct Pair(i32,bool)
+struct Marker
+struct Empty {}
+enum Event
+    Quit,
+    Move { x:i32, y:i32 },
+union Number
+    integer:u32,
+    decimal:f32,
+fn main()
+    let p = Point { x:1,y:2 }
+    let Point {x,y} = Point {x:3,..p}
+    let Pair(n,flag) = Pair(x+y,true)
+    let array:[i32;3] = [1,2,n]
+    let slice = &array[..]
+    let t = (flag,'λ',1.0f32,(),42u64,b'a')
+    assert_eq!(slice[2],5)
+    assert!(t.0)

@@ -19,7 +19,7 @@ fn emit(file: &str) -> Result<String, String> {
         format!(
             "{file}:{}:{}: {}",
             p.lines().count() + usize::from(p.is_empty() || p.ends_with('\n')),
-            p.rsplit('\n').next().unwrap().len() + 1,
+            p.rsplit('\n').next().unwrap().chars().count() + 1,
             d.message
         )
     })

@@ -1,0 +1,59 @@
+const fn square(x:i32)->i32
+    x*x
+extern "C" fn double(x:i32)->i32
+    x*2
+async fn fetch()->i32
+    42
+async fn work()->i32
+    let f = async
+        fetch().await
+    f.await
+unsafe fn read(p:*const i32)->i32
+    unsafe
+        *p
+fn calc(v:Option<i32>)->Option<i32>
+    let x = v?
+    let Some(y) = v else
+        return None
+    let mul = move |n:i32|
+        let a = n*x
+        a+y
+    let result =
+        if x>0
+            if x==1
+                1
+              else
+                mul(2)
+          else if x==0
+            0
+          else
+            -1
+    Some(result)
+fn main()
+    let mut n=0
+    if let Some(x)=calc(Some(2))
+        && let Some(y)=Some(4)
+        && x>y
+          n=x
+    let v = match n
+        0 => 0
+        6 =>
+            let z = square(3)
+            z
+        _ => panic!()
+    let k = 'block:
+        if v==9
+            break 'block 2
+        0
+    'outer: loop
+        for i in 0..3
+            if i<k
+                continue
+            break 'outer
+    while n>0
+        n-=1
+    let q = const
+        square(2)
+    let f = async |x:i32| x
+    let op:fn(i32)->i32=square
+    assert_eq!(op(k),q)

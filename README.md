@@ -5,9 +5,9 @@ Less noise. More meaning.
 Lambda emits Rust 2024 from .lm files. Rust handles types, ownership and execution. Local Cargo builds only.
 
 ```rust
--- A complete hello.lm
-fn main():
-    println!("Hello, Lambda!");
+++ A complete hello.lm
+fn main()
+    println!("Hello, Lambda!")
 ```
 
 ## Try the working branch
@@ -33,7 +33,7 @@ Expect Hello, Lambda! and one passing smoke test. To uninstall use `cargo uninst
 
 See [syntax](docs/language.md), [CLI](docs/cli.md), [compatibility](docs/compatibility.md), [architecture](docs/architecture.md) and [evidence](docs/verification). The parser uses conservative line patterns and cannot recognize all Rust grammar. Inspect generated code for unusual nesting. Use braces for ambiguous constructs.
 
-## Local release candidate 0.9.0
+## Local release candidate 0.9.1
 
 Cargo is the only build tool. See [installation](docs/installation.md) for local archive verification and uninstall. See [security](SECURITY.md) for trust boundaries and dependency review. Only Apple Silicon macOS has local evidence. CI definitions for other hosts have not been exercised here.
 
