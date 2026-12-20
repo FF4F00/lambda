@@ -1,6 +1,6 @@
 # LΛMBDΛ
 
-Less noise. More meaning.
+Enjoy 😊
 
 Lambda emits Rust 2024 from .lm files. Rust handles types, ownership and execution. Local Cargo builds only.
 
