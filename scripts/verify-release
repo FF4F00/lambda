@@ -6,7 +6,7 @@ git checkout-index -a --prefix="$base/tree/"
 cd "$base/tree"
 scripts/check
 scripts/smoke
-test "$(target/release/lambda --version)" = 'lambda 0.9.1'
+test "$(target/release/lambda --version)" = 'lambda 0.9.2'
 target/release/lambda emit examples/hello.lm > "$base/main.rs"
 rustc --edition=2024 "$base/main.rs" -o "$base/example"
 test "$("$base/example")" = 'Hello, Lambda!'

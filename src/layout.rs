@@ -1,12 +1,7 @@
 use super::{Changes, Diagnostic, error};
+use std::ops::Range;
 
-struct Line {
-    start: usize,
-    end: usize,
-    next: usize,
-    indent: usize,
-    code: String,
-}
+use super::tokens::{self, Line, Token};
 fn word(s: &str) -> &str {
     s.split(|c: char| !c.is_alphanumeric() && c != '_')
         .next()
@@ -24,7 +19,31 @@ fn item(mut s: &str) -> &str {
     }
     word(s)
 }
-fn continued(a: &str, b: &str) -> bool {
+fn continued(left: &Line, right: &Line) -> bool {
+    use Token::*;
+    let (a, b) = (left.code.as_str(), right.code.as_str());
+    if left.last == Semicolon || left.last == Comma && !a.contains(" where ") && !a.contains('<') {
+        return false;
+    }
+    if word(a) == "for" && a.split_whitespace().next_back() == Some("in") {
+        return true;
+    }
+    if right.first == Block
+        && left.last != Block
+        && kind(a).is_some()
+        && left.last != Assign
+        && !a.ends_with(':')
+    {
+        return true;
+    }
+    if right.indent >= left.indent
+        && word(b) == "else"
+        && (left.last == Block || item(a) == "let")
+        && !a.ends_with(':')
+    {
+        return true;
+    }
+
     let declaration = matches!(
         item(a),
         "fn" | "struct" | "union" | "enum" | "impl" | "trait" | "type" | "const" | "extern"
@@ -50,88 +69,137 @@ fn continued(a: &str, b: &str) -> bool {
         }
     }
 
-    b.starts_with("&&")
-        || b.starts_with("|| ")
-        || b.starts_with('.') && !b.starts_with("..")
-        || !a.ends_with("::*") && a.ends_with(['+', '-', '/', '*', '.', '&'])
-        || a.ends_with("::")
-        || a.ends_with("->")
+    matches!(right.first, And | Arrow)
+        || right.first == Dot && right.indent >= left.indent
+        || right.first == Range && right.indent > left.indent && kind(a).is_none()
+        || right.first == Pipe && !a.contains("=>") && right.indent == left.indent
+        || right.first == Or && (word(a) == "if" || right.indent > left.indent)
+        || matches!(left.last, Dot | Path | Arrow | Operator | And)
+        || left.last == Star && left.previous != Path
+        || right.indent > left.indent && matches!(right.first, Operator | Star) && kind(a).is_none()
 }
-// Keep offsets in the source. Only the classification string collapses
-// balanced Rust token trees, including macro and attribute payloads.
-fn lines(s: &str, mask: &[u8]) -> Vec<Line> {
-    let mut lines: Vec<Line> = vec![];
-    let mut start = 0;
-    let mut depth = 0usize;
-    let mut code = String::new();
-    for (pos, line) in s.split_inclusive('\n').scan(0, |offset, line| {
-        let p = *offset;
-        *offset += line.len();
-        Some((p, line))
-    }) {
-        let next = pos + line.len();
-        if code.is_empty() {
-            start = pos
-        }
-        let bytes = &mask[pos..next];
-        for &c in bytes {
-            if b")]}".contains(&c) {
-                depth = depth.saturating_sub(1)
-            }
-            if depth == 0 && c > 2 {
-                code.push(c as char)
-            }
-            if b"([{".contains(&c) {
-                depth += 1
-            }
-        }
-        if depth != 0 || mask.get(next) == Some(&1) {
-            continue;
-        }
-        let text = code.trim();
-        if !text.is_empty() {
-            let indent = s[start..next]
-                .bytes()
-                .take_while(|c| matches!(c, b' ' | b'\t'))
-                .count();
-            let end = pos + bytes.iter().rposition(|&x| x > b' ').unwrap_or(0) + 1;
-            if let Some(last) = lines.last_mut()
-                && (continued(&last.code, text)
-                    || indent > last.indent
-                        && (text.starts_with("+ ")
-                            || text.starts_with("- ")
-                            || text.starts_with("/ ")
-                            || text.starts_with("* "))
-                        && kind(&last.code).is_none())
-            {
-                last.code.push(' ');
-                last.code.push_str(text);
-                last.end = end;
-                last.next = next;
-            } else {
-                lines.push(Line {
-                    start,
-                    end,
-                    next,
-                    indent,
-                    code: text.into(),
-                })
-            }
-        }
-        code.clear();
+// A braced group can own statements, arms or items. Grouping, fields,
+// patterns, imports and macro payloads do not infer separators.
+fn explicit(head: &str, open: u8) -> Option<Kind> {
+    if open != b'{' {
+        return Some(Kind::Arguments);
     }
-    lines
+    let head = head.trim_end();
+    if item(head) == "use" || head.ends_with("::") {
+        return None;
+    }
+
+    if head.is_empty() {
+        return Some(Kind::Statements);
+    }
+    if head.ends_with("else")
+        || head.ends_with("=>")
+        || head.ends_with('|')
+        || head.ends_with('=')
+        || head.ends_with(" move")
+        || matches!(head, "return" | "break" | "async" | "unsafe" | "const")
+    {
+        return Some(Kind::Statements);
+    }
+    kind(head).filter(|k| *k != Kind::Fields)
 }
 
 #[derive(PartialEq, Clone, Copy)]
+enum Initializer {
+    Expression,
+    Explicit,
+    Implicit,
+}
+
+fn initializer(header: &Line, body: &[Line]) -> Initializer {
+    let rhs = &body[0];
+
+    if matches!(word(&header.code), "if" | "while" | "else") {
+        return Initializer::Expression;
+    }
+    if word(&rhs.code) == "let" {
+        return Initializer::Implicit;
+    }
+    // A peer statement belongs to the same initializer. Indented descendants
+    // and an attached else are part of the first expression.
+    for line in &body[1..] {
+        if line.indent <= header.indent {
+            break;
+        }
+        if line.indent == rhs.indent && word(&line.code) != "else" {
+            return Initializer::Implicit;
+        }
+    }
+    if rhs.first == Token::Block {
+        Initializer::Explicit
+    } else {
+        Initializer::Expression
+    }
+}
+
+fn logical(physical: Vec<Line>) -> Vec<Line> {
+    let mut lines: Vec<Line> = vec![];
+    for line in physical {
+        if let Some(last) = lines.last_mut()
+            && continued(last, &line)
+        {
+            last.join(line)
+        } else {
+            lines.push(line)
+        }
+    }
+    let mut iter = lines.into_iter();
+    let mut out = vec![];
+    while let Some(mut line) = iter.next() {
+        if line.last == Token::Assign
+            && !iter.as_slice().is_empty()
+            && initializer(&line, iter.as_slice()) != Initializer::Implicit
+        {
+            line.join(iter.next().unwrap());
+        }
+        if let Some(last) = out.last_mut()
+            && continued(last, &line)
+        {
+            last.join(line)
+        } else {
+            out.push(line)
+        }
+    }
+    out
+}
+#[derive(PartialEq, Clone, Copy)]
 enum Kind {
+    Arguments,
     Items,
     Declarations,
     Statements,
     Fields,
     Arms,
 }
+// A compact syntax tree in postorder. Child indices reference the same
+// arena, so neither parsing nor emitting depends on the Rust call stack.
+enum Delimiter {
+    Explicit,
+    Implicit {
+        open: Range<usize>,
+        close: usize,
+        indent: usize,
+    },
+}
+enum Node {
+    Statement {
+        end: usize,
+        separator: &'static str,
+    },
+    Block {
+        delimiter: Delimiter,
+        children: Range<usize>,
+        suffix: &'static str,
+    },
+}
 struct Frame {
+    open: Range<usize>,
+    first_child: usize,
     branch: bool,
     alignment: Option<usize>,
     base: usize,
@@ -200,25 +268,110 @@ fn separator(h: &str, parent: Kind, tail: bool) -> &'static str {
         return "";
     }
     if parent == Kind::Arms {
+        if h.ends_with('}')
+            && h.split_once("=>").is_some_and(|(_, rhs)| {
+                matches!(
+                    word(rhs.trim()),
+                    "" | "if" | "match" | "loop" | "unsafe" | "async"
+                )
+            })
+        {
+            return "";
+        }
         return ",";
     }
+    let h = h.rsplit(';').next().unwrap().trim();
     match item(h) {
         "let" | "use" | "static" | "type" => ";",
         "const" if h.contains('=') && !h.contains("fn ") => ";",
         "mod" | "fn" | "struct" | "const" if !h.ends_with('}') => ";",
-        _ if parent == Kind::Statements && !tail && (!h.ends_with('}') || h.contains(" = ")) => ";",
+        _ if parent == Kind::Statements
+            && !tail
+            && (!h.ends_with('}')
+                || (h.contains(" = ") && !matches!(word(h), "if" | "while" | "match" | "for"))) =>
+        {
+            ";"
+        }
         _ => "",
     }
 }
 pub(super) fn blocks(s: &str, mask: &[u8], changes: &mut Changes) -> Result<(), Vec<Diagnostic>> {
+    let mut scopes = tokens::scan(s, mask);
+    let mut nodes = Vec::new();
+    // Determine a child's grammar from the entire logical header, including
+    // any receiver chain, condition, return type or where clause.
+    let mut roles = vec![None; scopes.len()];
+    roles[0] = Some(Kind::Items);
+    for i in 0..scopes.len() {
+        if scopes[i].lines.is_empty() {
+            continue;
+        }
+        let lines = logical(std::mem::take(&mut scopes[i].lines));
+        for line in &lines {
+            for &(child, at) in &line.groups {
+                roles[child] = explicit(&line.code[..at], scopes[child].open);
+            }
+        }
+        let Some(parent) = roles[i] else { continue };
+        let first = nodes.len();
+        parse(s, mask, lines, parent, &mut nodes)?;
+        nodes.push(Node::Block {
+            delimiter: Delimiter::Explicit,
+            children: first..nodes.len(),
+            suffix: "",
+        });
+    }
+    emit(s, nodes, changes);
+    Ok(())
+}
+
+fn emit(s: &str, nodes: Vec<Node>, changes: &mut Changes) {
     let nl = if s.contains("\r\n") { "\r\n" } else { "\n" };
-    let lines = lines(s, mask);
+    for (index, node) in nodes.into_iter().enumerate() {
+        match node {
+            Node::Statement { end, separator } => {
+                if !separator.is_empty() {
+                    changes.push((end..end, separator.into()))
+                }
+            }
+            Node::Block {
+                delimiter,
+                children,
+                suffix,
+            } => {
+                debug_assert!(children.end == index);
+                if let Delimiter::Implicit {
+                    open,
+                    close,
+                    indent,
+                } = delimiter
+                {
+                    changes.push((open, " {".into()));
+                    let padding = " ".repeat(indent);
+                    let brace = if s[..close].ends_with('\n') {
+                        format!("{padding}}}{suffix}{nl}")
+                    } else {
+                        format!("{nl}{padding}}}{suffix}")
+                    };
+                    changes.push((close..close, brace));
+                }
+            }
+        }
+    }
+}
+fn parse(
+    s: &str,
+    mask: &[u8],
+    lines: Vec<Line>,
+    root: Kind,
+    nodes: &mut Vec<Node>,
+) -> Result<(), Vec<Diagnostic>> {
     let mut branch = None;
     let mut stack: Vec<Frame> = vec![];
     for (i, line) in lines.iter().enumerate() {
         let next = lines.get(i + 1);
         let indent = line.indent;
-        let parent = stack.last().map_or(Kind::Items, |f| f.kind);
+        let parent = stack.last().map_or(root, |f| f.kind);
         let text = &line.code;
         let label = text.ends_with(':') && expression(text).is_empty() && text.contains('\'');
         let h = if label {
@@ -226,9 +379,16 @@ pub(super) fn blocks(s: &str, mask: &[u8], changes: &mut Changes) -> Result<(), 
         } else {
             text.strip_suffix(':').unwrap_or(text).trim_end()
         };
-        let block = kind(h);
+        let block = if line.last == Token::Block || line.last == Token::Semicolon {
+            None
+        } else {
+            kind(h)
+        };
         let colon = h.len() != text.len() && block.is_some();
         let deeper = next.is_some_and(|n| n.indent > indent);
+        if parent == Kind::Arguments && !(deeper && block.is_some()) {
+            continue;
+        }
         if (!stack.is_empty() || deeper || colon)
             && s[line.start..line.start + indent].contains('\t')
         {
@@ -242,8 +402,10 @@ pub(super) fn blocks(s: &str, mask: &[u8], changes: &mut Changes) -> Result<(), 
         }
         if deeper && let Some(kind) = block {
             let at = line.end - usize::from(colon);
-            changes.push((at..line.end, " {".into()));
-            let suffix = if parent == Kind::Arms {
+
+            let suffix = if parent == Kind::Arguments {
+                ""
+            } else if parent == Kind::Arms {
                 ","
             } else if matches!(item(h), "let" | "static" | "type")
                 || (h.contains('=')
@@ -259,6 +421,8 @@ pub(super) fn blocks(s: &str, mask: &[u8], changes: &mut Changes) -> Result<(), 
             };
             let (base, suffix, alignment) = branch.take().unwrap_or((indent, suffix, None));
             stack.push(Frame {
+                open: at..line.end,
+                first_child: nodes.len(),
                 branch: word(expression(h)) == "if" || h.starts_with("else if "),
                 alignment,
                 base,
@@ -273,7 +437,7 @@ pub(super) fn blocks(s: &str, mask: &[u8], changes: &mut Changes) -> Result<(), 
             && (matches!(item(h), "enum" | "trait" | "impl" | "union")
                 || matches!(word(h), "if" | "while" | "for" | "loop" | "match" | "else")
                 || h.ends_with("=>")
-                || h.ends_with('=')
+                || line.last == Token::Assign
                 || (item(h) == "fn" && parent != Kind::Declarations))
         {
             return Err(error(line.end, "missing block body"));
@@ -288,10 +452,10 @@ pub(super) fn blocks(s: &str, mask: &[u8], changes: &mut Changes) -> Result<(), 
         let sep = branch
             .take()
             .map_or_else(|| separator(text, parent, tail), |(_, suffix, _)| suffix);
-        if !sep.is_empty() {
-            changes.push((line.end..line.end, sep.into()))
-        }
-        let mut close = String::new();
+        nodes.push(Node::Statement {
+            end: line.end,
+            separator: sep,
+        });
         let boundary = if mask[line.next - 1] == 2 {
             line.end
         } else {
@@ -314,24 +478,24 @@ pub(super) fn blocks(s: &str, mask: &[u8], changes: &mut Changes) -> Result<(), 
             {
                 return Err(error(n.start + n.indent, "inconsistent dedent"));
             }
-            if !close.is_empty() || !s[..boundary].ends_with('\n') {
-                close.push_str(nl)
-            }
-            close.push_str(&" ".repeat(f.base));
-            close.push('}');
-            if !chained && !next.is_some_and(|n| n.code == ";") {
-                close.push_str(f.suffix)
-            }
-            stack.pop();
+            let frame = stack.pop().unwrap();
+            let suffix = if chained || next.is_some_and(|n| n.code == ";") {
+                ""
+            } else {
+                frame.suffix
+            };
+            nodes.push(Node::Block {
+                delimiter: Delimiter::Implicit {
+                    open: frame.open,
+                    close: boundary,
+                    indent: frame.base,
+                },
+                children: frame.first_child..nodes.len(),
+                suffix,
+            });
             if chained {
                 break;
             }
-        }
-        if !close.is_empty() {
-            if s[..boundary].ends_with('\n') {
-                close.push_str(nl)
-            }
-            changes.push((boundary..boundary, close))
         }
     }
     Ok(())

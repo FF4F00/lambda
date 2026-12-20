@@ -12,8 +12,12 @@ fn execute(s: &str) -> String {
         .output()
         .unwrap();
     assert!(out.status.success(), "{:?}", out.stderr);
+    rustc_output(&out.stdout)
+}
+fn rustc_output(source: &[u8]) -> String {
+    let d = support::tempdir().unwrap();
     let rs = d.path().join("test.rs");
-    std::fs::write(&rs, out.stdout).unwrap();
+    std::fs::write(&rs, source).unwrap();
     let exe = d.path().join("prog");
     assert!(
         Command::new("rustc")
@@ -195,4 +199,173 @@ fn compiler_errors() {
 fn protected_continuations() {
     let code = "fn main():\n    let x = r#\"a\nb\"#;\n    println!(\n\"{x}\"\n);";
     assert_eq!(execute(code), "a\nb\n");
+}
+
+fn equivalent(lm: &str, rs: &str) {
+    let generated = transpile(lm).unwrap().source;
+    let compact = |s: &str| s.split_whitespace().collect::<String>();
+    assert_eq!(compact(&generated), compact(rs), "{generated}");
+    assert_eq!(execute(lm), rustc_output(rs.as_bytes()));
+}
+#[test]
+fn executable_in_argument() {
+    equivalent(
+        r#"fn main()
+    let a = [1,-1].map(|x| {
+        if x > 0
+            x * 2
+          else
+            0
+    })
+    println!("{a:?}")"#,
+        r#"fn main(){let a=[1,-1].map(|x|{if x>0{x*2}else{0}});println!("{a:?}")}"#,
+    )
+}
+#[test]
+fn complete_header() {
+    equivalent(
+        r#"fn main()
+    let mut n=1
+    while n>0
+        && n<3
+    {
+        n+=1
+    }
+    println!("{n}")"#,
+        r#"fn main(){let mut n=1;while n>0 && n<3 {n+=1} println!("{n}")}"#,
+    )
+}
+#[test]
+fn assignment_values() {
+    equivalent(
+        r#"fn main()
+    let x =
+        42;
+    let y =
+        [x,1].iter()
+            .sum::<i32>()
+    let z =
+        let a = x
+        y-a
+    let unit = {
+        let _n = 2
+        3;
+    }
+    println!("{z} {unit:?}")"#,
+        r#"fn main(){let x=42;let y=[x,1].iter().sum::<i32>();let z={let a=x;y-a};let unit={let _n=2;3;};println!("{z} {unit:?}")}"#,
+    )
+}
+#[test]
+fn literal_or_dot() {
+    equivalent(
+        r#"fn one()->f32
+    1.
+fn main()
+    let pair=(1.0f32,2.0)
+    let a=pair.0
+    let b=one().
+        abs()
+    println!("{a} {b} {:?} {:?}",0..10,0..=10)"#,
+        r#"fn one()->f32{1.} fn main(){let pair=(1.0f32,2.0);let a=pair.0;let b=one().abs();println!("{a} {b} {:?} {:?}",0..10,0..=10)}"#,
+    )
+}
+#[test]
+fn hybrid_control_flow() {
+    let lm = r#"fn choose(mut xs:Vec<i32>)
+-> i32 {
+    let mut sum = 0
+    while let Some(x) = xs.pop()
+        && x > 0
+    {
+        if !xs.is_empty() {
+            if x > 1
+                sum += x
+        }
+    }
+    for i in
+        0..2
+    {
+        sum += i
+    }
+    let n =
+        if let Some(v) = Some(sum)
+            && v>2
+        {
+            let add = |a:i32| {
+                let u =
+                    a+1
+                u
+            }
+            add(v)
+        } else if sum>0
+            && sum<3
+        {
+            0
+        } else {
+            -1
+        }
+    match Some(n)
+        .map(|i| i + 1)
+    {
+        Some(x) => x
+        None => 0
+    }
+}
+fn main()
+    println!("{}",choose(vec![1,2,3]))"#;
+    let rs = r#"fn choose(mut xs:Vec<i32>)->i32 {
+ let mut sum=0; while let Some(x)=xs.pop() && x>0 { if !xs.is_empty(){if x>1 {sum+=x}} }
+ for i in 0..2 {sum+=i}
+ let n=if let Some(v)=Some(sum) && v>2 {let add=|a:i32|{let u=a+1;u};add(v)}else if sum>0 && sum<3 {0}else{-1};
+ match Some(n).map(|i|i+1){Some(x)=>x,None=>0,}
+}
+fn main(){println!("{}",choose(vec![1,2,3]))}"#;
+    equivalent(lm, rs)
+}
+
+#[test]
+fn nested_values() {
+    equivalent(
+        r#"fn main() {
+    let out =
+        [1., 2.0f32, 3.]
+            .map(|x| {
+                let pair =
+                    let v = x+1.
+                    (v,x)
+                if pair.0 > 2.
+                    && pair.1 > 1.
+                    pair.0
+                  else
+                    0.
+            })
+    let value = {
+        let a =
+            out[0]+out[1];
+        a+out[2]
+    }
+    println!("{value}")
+}"#,
+        r#"fn main(){let out=[1.,2.0f32,3.].map(|x|{let pair={let v=x+1.;(v,x)};if pair.0>2. && pair.1>1.{pair.0}else{0.}});let value={let a=out[0]+out[1];a+out[2]};println!("{value}")}"#,
+    )
+}
+#[test]
+fn preserve_structural_groups() {
+    let src = r#"use std::{fmt,io};
+macro_rules! untouched { () => {
+    if valid:
+        abc ++ xyz
+} }
+struct Pair { x:i32, y:i32 }
+fn main() {
+    let Pair {
+        x,
+        y
+    } = Pair {
+        x:1,
+        y:2
+    };
+    let _ = (x,y);
+}"#;
+    assert_eq!(transpile(src).unwrap().source, src);
 }

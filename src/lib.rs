@@ -208,7 +208,7 @@ fn lex(s: &str, changes: &mut Changes) -> Result<Vec<u8>, Vec<Diagnostic>> {
                 mask[start] = b'X';
                 for j in start..i - 1 {
                     if b[j] == b'\n' {
-                        mask[j + 1] = 1;
+                        mask[j] = 1;
                     }
                 }
             }
@@ -266,7 +266,22 @@ fn lex(s: &str, changes: &mut Changes) -> Result<Vec<u8>, Vec<Diagnostic>> {
                 }
                 pending = false
             }
-            b'!' | b'#' => pending = true,
+            b'#' => pending = true,
+            b'!' => {
+                // Only a macro path (or an inner attribute) makes the next
+                // group opaque. Unary negation must not hide a branch body.
+                let before = mask[..start].trim_ascii_end();
+                let name = before
+                    .rsplit(|c| !c.is_ascii_alphanumeric() && *c != b'_')
+                    .next()
+                    .unwrap_or_default();
+                pending = before.ends_with(b"#")
+                    || (!name.is_empty()
+                        && !matches!(
+                            name,
+                            b"if" | b"while" | b"match" | b"return" | b"break" | b"in" | b"else"
+                        ));
+            }
             _ if !c.is_ascii_alphanumeric() && c != b'_' => pending = false,
             _ => {}
         }
@@ -278,6 +293,7 @@ fn lex(s: &str, changes: &mut Changes) -> Result<Vec<u8>, Vec<Diagnostic>> {
 }
 
 mod layout;
+mod tokens;
 pub fn transpile(s: &str) -> Result<TranspiledSource, Vec<Diagnostic>> {
     if s.len() > 16 * 1024 * 1024 {
         return Err(error(0, "source exceeds 16 MiB"));
