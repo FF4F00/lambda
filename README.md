@@ -1,47 +1,53 @@
 # LΛMBDΛ
 
-Enjoy 😊
+**Enjoy 😊**
 
-Lambda emits Rust 2024 from .lm files. Rust handles types, ownership and execution. Local Cargo builds only.
+A dialect of Rust designed to be as enjoyable to write as it is to read. An unapologetic pursuit of simplicity, expressiveness, and aesthetic elegance.
 
 ```rust
-++ A complete hello.lm
+++ hello.lm
+
 fn main()
     println!("Hello, Lambda!")
 ```
 
-Edit the `.lm` files in `src/` and `tests/`. Lambda keeps generated Rust under `.lambda/rust/` and configures target paths in the project’s `Cargo.toml`. Run `lambda build`, `lambda run`, or `lambda test` after editing. The first generation in an older project migrates verified outputs automatically. See [source files and export](docs.md#source-files-and-export).
+## Philosophy
 
-## Learn Lambda
+Programming is both an engineering discipline and a creative pursuit. Somewhere between correctness, performance, and abstraction, we seem to have forgotten that writing code should also be enjoyable.
 
-- [Language guide](guide.md) — Build and test a command-line program from scratch.
-- [Language and CLI reference](docs.md) — Look up syntax, commands, and diagnostics.
+Lambda is an exploration of what happens when we treat beauty as a feature, not an afterthought.
 
-## Try the working branch
+Drawing inspiration from Haskell, Python, OCaml, and F#, Lambda embraces whitespace, indentation, and minimal syntax. It favors visual hierarchy over punctuation, composition over inheritance, and expression over ceremony.
 
-Use Rust 1.100.1 with Cargo. Local tests cover Apple Silicon macOS. From the repository root run
+The ambition is not to reinvent Rust, but to reimagine the experience of writing it.
 
-```sh
-cargo build --release --locked
-target/release/lambda emit examples/hello.lm
-prefix=$(mktemp -d)
-cargo install --path . --locked --root "$prefix"
-export PATH="$prefix/bin:$PATH"
-cd "$prefix"
-lambda new hello
-cd hello
-lambda run
-lambda test
-```
+## Why Lambda?
 
-Expect Hello, Lambda! and one passing smoke test. To uninstall use `cargo uninstall --root "$prefix" lambda`. No profile edits are necessary.
+Rust is an extraordinary engineering achievement. Its type system, ownership model, performance, safety guarantees, and ecosystem make it a compelling implementation language.
 
-## Scope
+But technical excellence and creative enjoyment are not necessarily the same thing.
 
-See [syntax](docs/language.md), [CLI](docs/cli.md), [compatibility](docs/compatibility.md), [architecture](docs/architecture.md) and [evidence](docs/verification). The parser uses conservative line patterns and cannot recognize all Rust grammar. Inspect generated code for unusual nesting. Use braces for ambiguous constructs.
+I wanted a language that inspires me to write code by hand. One that encourages experimentation, rewards thoughtful composition, and occasionally makes me lean back, admire what I've written, and think:
 
-## Local release candidate 0.9.2.1
+> Fuck, that's beautiful.
 
-Cargo is the only build tool. See [installation](docs/installation.md) for local archive verification and uninstall. See [security](SECURITY.md) for trust boundaries and dependency review. Only Apple Silicon macOS has local evidence. CI definitions for other hosts have not been exercised here.
+Lambda exists for those moments.
 
-Run scripts/check for canonical verification. On the verified host scripts/smoke tests a temporary installation. From a clean Git index, scripts/verify-release repeats the checks in a new directory. No license, signing identity, public owner or public distribution has been chosen.
+## Design principles
+
+- **Simplicity** — Everything you need, nothing you don't.
+- **Clarity** — Structure should be seen, not deciphered.
+- **Expressiveness** — Syntax should facilitate thought, not interrupt it.
+- **Elegance** — Beauty is a legitimate engineering consideration.
+- **Composition** — Build complex systems from simple, independent parts.
+- **Pragmatism** — Preserve the engineering foundations of Rust.
+
+## Rust, reimagined.
+
+Lambda is not a replacement for Rust. It is an alternative way of expressing it.
+
+Lambda transpiles `.lm` source files into Rust 2024, relying on Rust for type checking, ownership, memory safety, and native compilation. It introduces no separate runtime or type system and is designed to work within the existing Rust and Cargo ecosystem.
+
+The goal is simple: retain what makes Rust exceptional while making the experience of writing it more enjoyable.
+
+**Write code. Enjoy the process. Admire the result.**
