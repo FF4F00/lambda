@@ -1,6 +1,6 @@
 [package]
 name="lambda"
-version="0.9.2"
+version="0.9.2+1"
 edition="2024"
 rust-version="1.100.1"
 [workspace]
@@ -9,3 +9,4 @@ rust-version="1.100.1"
 serde_json = "1.0.157"
 sha2 = "0.10.9"
 toml = "0.8.23"
+toml_edit = "0.22.27"

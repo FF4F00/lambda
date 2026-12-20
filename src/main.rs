@@ -28,7 +28,7 @@ fn run() -> Result<(), String> {
     let args = env::args().skip(1).collect::<Vec<_>>();
     let a = args.iter().map(String::as_str).collect::<Vec<_>>();
     match a.as_slice() {
-        ["--version"] => println!("lambda {}", env!("CARGO_PKG_VERSION")),
+        ["--version"] => println!("lambda {}", env!("CARGO_PKG_VERSION").replace('+', ".")),
         ["--help"] => println!(
             "lambda emit [--out NEW_DIR] | emit [FILE.lm [--out FILE.rs]] | new PATH [--lib|--bin] | init [PATH] | doctor | build | run | check | test | add | remove | update | clean."
         ),

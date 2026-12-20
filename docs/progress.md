@@ -13,3 +13,4 @@ The Cargo-only directive supersedes the original backend requirements. No global
 - 0.9.0 — Cargo-only local release candidate for Apple Silicon macOS
 - 0.9.1 — Syntax normalization and Cargo interoperability verified locally. See [verification](verification/v0.9.1.md) and [grammar](language.md).
 - 0.9.2 — Corrected hybrid block parsing, headers, initializers and numeric continuations. [Verification](verification/v0.9.2.md) covers the compiler and an unmodified Desktop Workspace rebuild.
+- 0.9.2.1 — Hidden Rust generation and migration. [Verification](verification/v0.9.2.1.md) covers installed project creation, Cargo integration and a temporary Workspace rebuild.

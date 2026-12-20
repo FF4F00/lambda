@@ -10,3 +10,4 @@
 - 0.9.0 — Cargo-only local release candidate for Apple Silicon macOS
 - 0.9.1 — Optional header colons and statement semicolons, six comment and documentation forms, expression and item layout, and source-mapped diagnostics.
 - 0.9.2 — Parse nested executable blocks, finish multiline headers before attaching bodies, distinguish initializer expressions from statement sequences, and tokenize numeric dots before handling continuations.
+- 0.9.2.1 — Hidden Rust generation, Cargo target routing, verified migration of legacy siblings, and standalone exports. Cargo package version 0.9.2+1.
