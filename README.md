@@ -1,4 +1,4 @@
-# Lambda λ
+# LΛMBDΛ
 
 Less noise. More meaning.
 
