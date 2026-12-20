@@ -51,3 +51,7 @@ Lambda transpiles `.lm` source files into Rust 2024, relying on Rust for type ch
 The goal is simple: retain what makes Rust exceptional while making the experience of writing it more enjoyable.
 
 **Write code. Enjoy the process. Admire the result.**
+
+## Development
+
+[FF4F00](https://github.com/FF4F00) designs and directs LΛMBDΛ and uses OpenAI ChatGPT and Codex to generate the implementation.
